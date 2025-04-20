@@ -6,24 +6,18 @@ import (
 	"github.com/iagojsilva/qrcode-algo/core"
 )
 
-type Mode int
-
-const (
-  Numeric Mode = iota
-  AlphaNumeric
-  Byte
-  Kanji
-)
-
-
-func SelectMode(text string) Mode {
+func SelectMode(text string) core.Mode {
   isNumeric := core.NumericMode(text)
   if isNumeric {
-    return Numeric
+    return core.Numeric
   }
-  return Byte
+  alphanumeric := core.AlphanumericMode(text)
+  if alphanumeric {
+    return core.AlphaNumeric
+  }
+  return core.Byte
 }
 
 func main() {
-  fmt.Println(SelectMode("123456789"))
+  fmt.Println(SelectMode("123456789A"))
 }
