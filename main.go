@@ -23,20 +23,31 @@ func main() {
 
 	
 	input := "HELLO WORLD"
+	mode := SelectMode(input)
 	var stringBits strings.Builder
-	// Add mode indicator
-	modeBin := fmt.Sprintf("%04b", SelectMode(input))
+	// Write mode indicator bits to string
+	modeBin := fmt.Sprintf("%04b", mode)
 	stringBits.WriteString(modeBin)
-
-	// Add character count
-	length := len(input)
-	// TODO: Define the pad based on version and mode
-	// pad := 9
-	lengthBin := fmt.Sprintf("%09b", length)
+	// Write character count bits to string
+	lengthBin := fmt.Sprintf("%09b", len(input))
 	stringBits.WriteString(" | ")
 	stringBits.WriteString(lengthBin)
 
 	// TODO: Define capacity based in the provided text
 	// capacity := core.QRCodeCapacities[1]["L"].Numeric
-	fmt.Println(stringBits.String())
+
+	switch mode {
+	case core.Numeric:
+		fmt.Println("Numeric Mode")
+		fmt.Println(stringBits.String())
+	case core.AlphaNumeric:
+		fmt.Println("AlphaNumeric Mode")
+		fmt.Println(stringBits.String())
+	case core.Byte:
+		fmt.Println("Byte Mode")
+		fmt.Println(stringBits.String())
+	default:
+		errorMsg := fmt.Sprintf("mode %s not implemented", mode)
+		panic(errorMsg)
+	}
 }
