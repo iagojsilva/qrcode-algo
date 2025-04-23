@@ -42,7 +42,9 @@ func main() {
 		fmt.Println(stringBits.String())
 	case core.AlphaNumeric:
 		fmt.Println("AlphaNumeric Mode")
-		fmt.Println(stringBits.String())
+		bits := core.EncodeAlphaNumeric(input)
+		stringBits.WriteString(" | ")
+		stringBits.WriteString(bits)
 	case core.Byte:
 		fmt.Println("Byte Mode")
 		fmt.Println(stringBits.String())
@@ -50,4 +52,6 @@ func main() {
 		errorMsg := fmt.Sprintf("mode %s not implemented", mode)
 		panic(errorMsg)
 	}
+
+	fmt.Println(stringBits.String())
 }
