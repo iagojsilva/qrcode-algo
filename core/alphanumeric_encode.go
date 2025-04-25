@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"bufio"
-	"errors"
+	"io"
 )
 
 
@@ -13,7 +13,7 @@ func EncodeAlphaNumeric(text string) string {
 
    split := func(data []byte, atEOF bool)(advance int, token []byte, err error) {
 		if atEOF {
-			return 0, nil, errors.New("EOF")
+			return 0, nil, io.EOF
 		}
 		if len(data) < 2 {
 			return 1, data[:1], nil
@@ -26,9 +26,8 @@ func EncodeAlphaNumeric(text string) string {
 
    for scanner.Scan() {
 	   pair := scanner.Text()
-	   fmt.Println(pair)
 	   if len(pair) == 2 {
-		   // pad := 11
+		   // pad := 11 because it is two digits https://www.thonky.com/qr-code-tutorial/alphanumeric-mode-encoding
 		   char1 := string(pair[0])
 		   rep1 := AlphanumericTable[char1]
 		   char2 := string(pair[1])
@@ -36,18 +35,18 @@ func EncodeAlphaNumeric(text string) string {
 		   calc := (rep1 * 45) + rep2
 		   bits := fmt.Sprintf("%011b", calc)
 		   stringBits.WriteString(bits)
-		   fmt.Printf("c1: %s, rep1: %d, c2: %s, rep2: %d, calc: %d, bin: %s\n", char1, rep1, char1, rep2, calc, bits)
+		   // fmt.Printf("c1: %s, rep1: %d, c2: %s, rep2: %d, calc: %d, bin: %s\n", char1, rep1, char1, rep2, calc, bits)
 		   continue
 	   }
-	   // pad := 6
+	   // pad := 6 because it is a single digit https://www.thonky.com/qr-code-tutorial/alphanumeric-mode-encoding
 	   char1 := string(pair[0])
 	   rep1 := AlphanumericTable[char1]
 	   bits := fmt.Sprintf("%06b", rep1)
 	   stringBits.WriteString(bits)
-	   fmt.Printf("c1: %s, rep1: %d, bin: %s\n", char1, rep1, bits)
+	   // fmt.Printf("c1: %s, rep1: %d, bin: %s\n", char1, rep1, bits)
    }
-   if scanner.Err() != nil {
-	   fmt.Println(scanner.Err())
+   if err := scanner.Err(); err != nil {
+	   panic(err)
    }
    return stringBits.String()
 }
