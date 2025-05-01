@@ -21,7 +21,7 @@ func SelectMode(text string) core.Mode {
 }
 
 func main() {
-	// version: 1-Qj
+	// version: 1-Q
 	
 	input := "HELLO WORLD"
 	mode := SelectMode(input)
@@ -31,7 +31,7 @@ func main() {
 	stringBits.WriteString(modeBin)
 	// Write character count bits to string
 	lengthBin := fmt.Sprintf("%09b", len(input))
-	//stringBits.WriteString(" | ")
+	// stringBits.WriteString(" | ")
 	stringBits.WriteString(lengthBin)
 
 	// TODO: Define capacity based in the provided text
@@ -44,7 +44,7 @@ func main() {
 	case core.AlphaNumeric:
 		fmt.Println("AlphaNumeric Mode")
 		bits := core.EncodeAlphaNumeric(input)
-		//stringBits.WriteString(" | ")
+		// stringBits.WriteString(" | ")
 		stringBits.WriteString(bits)
 	case core.Byte:
 		fmt.Println("Byte Mode")
@@ -59,8 +59,9 @@ func main() {
 	var terminatorsToAdd uint
 
 	// Add a Terminator of 0s if Necessary
-	// 104 means max capacity for version 1-Q: 13 bytes * 8 bits = 104 https://www.thonky.com/qr-code-tutorial/error-correction-table
-	if remaining := 104 - bitStringLen; remaining < 4 {
+	// 16 * 8 means max capacity for version 1-M: 16 bytes * 8 bits https://www.thonky.com/qr-code-tutorial/error-correction-table
+	capacity := 16 * 8
+	if remaining := capacity - bitStringLen; remaining < 4 {
 		terminatorsToAdd = uint(remaining)
 	} else {
 		terminatorsToAdd = 4
@@ -87,8 +88,8 @@ func main() {
 
 	bitStringLen = len(stringBits.String())
 	// Add pad if the string still smaller than the maxcapacity
-	if bitStringLen < 104 {
-		remaining := 104 - bitStringLen
+	if bitStringLen < capacity {
+		remaining := capacity - bitStringLen
 		// pad means how many 8 bits (one byte) we should add to the string
 		pad := remaining / 8
 
@@ -102,7 +103,31 @@ func main() {
 			stringBits.WriteString("00010001")
 		}
 	}
-	fmt.Println(stringBits.String())
-	fmt.Println(len(stringBits.String()))
+	decimals := core.BinaryToDecimal(stringBits.String())
+	// fmt.Println(stringBits.String())
+	// fmt.Println(decimals)
+	// fmt.Println(len(stringBits.String()))
+
+	polyN := core.PolyGenerator(13)
+
+	for _, term := range polyN {
+		fmt.Println(term.String())
+	}
+
+	qtdTerms := len(decimals)
+	fmt.Println(qtdTerms)
+
+//	for i, c := range decimals {
+//		// To make sure that the exponent of the lead term doesn't become too small during the division,
+//		// multiply the message polynomial by x^n where n is the number of error correction codewords that are needed. 
+//		// In this case n is 10, for 10 error correction codewords, so multiply the message polynomial by x^10
+//		e := (qtdTerms - (i+1)) + 10 
+//		a := core.LogTable[c]
+//		c = core.AlphaMap[a]
+//
+//		fmt.Printf("C: %d, E: %d, A:%d\n", c, e, a)
+//	}
+
+
 }
 
