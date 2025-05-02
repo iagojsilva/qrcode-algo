@@ -7,23 +7,86 @@ import (
 
 type Term struct {
 	// alpha
-	a int
+	A int
 
 	// coeficient
-	c int
+	C int
 
 	// expoent
-	e int
+	E int
 
 	// deleted
-	d bool
+	D bool
 }
 
 func (t Term) String() string {
-	if t.d {
+	if t.D {
 		return ""
 	}
-	return fmt.Sprintf("A: %d, C: %d, E:%d\n", t.a, t.c, t.e)
+	return fmt.Sprintf("a: %d, c: %d, e:%d\n", t.A, t.C, t.E)
+}
+
+func Xor(fPolyN PolyN, sPolyN PolyN) PolyN {
+	larger, smaller := func() (PolyN, PolyN) {
+		if len(fPolyN) > len(sPolyN) {
+			return fPolyN, sPolyN
+		}
+		return sPolyN, fPolyN
+	}()
+	for _, fterm := range larger {
+		for _, sterm := range smaller {
+			if fterm.E == sterm.E {
+				termAlphaInt := AlphaMap[fterm.A]
+				nextTermAlphaInt := AlphaMap[sterm.A]
+				coeficient := termAlphaInt ^ nextTermAlphaInt
+				updatedAlpha := LogTable[coeficient]
+				fterm.A = updatedAlpha
+				fterm.C = int(coeficient)
+				continue
+			}
+		}
+	}
+	larger[0].D = true
+	return removeTerms(larger)
+}
+
+func Multiply(term *Term, polyN PolyN) PolyN {
+	newPolyN := PolyN{}
+	for _, pterm := range polyN {
+		newTerm := &Term{A: term.A + pterm.A, C: term.C, E: pterm.E}
+		newPolyN = append(newPolyN, newTerm)
+	}
+
+	for i, term := range newPolyN {
+		if term.A > 255 {
+			term.A = term.A % 255
+		}
+
+		for y, nextTerm := range newPolyN {
+			// Skip the same term
+			if y == i {
+				continue
+			}
+
+			if term.D || nextTerm.D {
+				continue
+			}
+			if nextTerm.E == term.E {
+				termAlphaInt := AlphaMap[term.A]
+				nextTermAlphaInt := AlphaMap[nextTerm.A]
+				finalAlphaInt := termAlphaInt ^ nextTermAlphaInt
+				term.A = LogTable[finalAlphaInt]
+				nextTerm.D = true
+				continue
+			}
+		}
+
+	}
+
+	for _, term := range newPolyN {
+		term.C = int(AlphaMap[term.A])
+	}
+	return removeTerms(newPolyN)
 }
 
 type PolyN = []*Term
@@ -31,6 +94,7 @@ type PolyN = []*Term
 func PolyGenerator(codewords int) PolyN {
 	i := 1
 	currentPolyN := generatePolyN(i)
+
 	for {
 		if i == codewords {
 			return currentPolyN
@@ -38,35 +102,18 @@ func PolyGenerator(codewords int) PolyN {
 
 		nextPolyN := generatePolyN(i+1)
 
-		if i == 9 {
-			fmt.Printf("nextPolyN: %s\n", nextPolyN)
-		}
-
 		newPolyN := PolyN{}
 		for _, term := range currentPolyN {
 			for _, sterm := range nextPolyN {
-				if i == 9 {
-					fmt.Printf("multiplying currentPolyN %s by nextPolyN %s \n", term.String(), sterm.String())
-				}
-				newTerm := &Term{a: term.a + sterm.a, c: term.c, e: term.e + sterm.e}
+				newTerm := &Term{A: term.A + sterm.A, C: term.C, E: term.E + sterm.E}
 				newPolyN = append(newPolyN, newTerm)
 			}
 		}
 
-
-		if i == 9 {
-			fmt.Printf("newPolyN: %s\n", newPolyN)
-		}
-
-
 		for i, term := range newPolyN {
-			if term.a > 255 {
-				fmt.Print("a greater than 255 ")
-				fmt.Println(term.String())
-				newA := term.a % 256 + int(math.Floor(float64(term.a / 256)))
-				term.a = newA
-				fmt.Print("a after module ")
-				fmt.Println(term.String())
+			if term.A > 255 {
+				newA := term.A % 256 + int(math.Floor(float64(term.A / 256)))
+				term.A = newA
 			}
 			for y, nextTerm := range newPolyN {
 				// Skip the same term
@@ -74,22 +121,22 @@ func PolyGenerator(codewords int) PolyN {
 					continue
 				}
 
-				if term.d || nextTerm.d {
+				if term.D || nextTerm.D {
 					continue
 				}
-				if nextTerm.e == term.e {
-					termAlphaInt := AlphaMap[term.a]
-					nextTermAlphaInt := AlphaMap[nextTerm.a]
+				if nextTerm.E == term.E {
+					termAlphaInt := AlphaMap[term.A]
+					nextTermAlphaInt := AlphaMap[nextTerm.A]
 					finalAlphaInt := termAlphaInt ^ nextTermAlphaInt
-					term.a = LogTable[finalAlphaInt]
-					nextTerm.d = true
+					term.A = LogTable[finalAlphaInt]
+
+					nextTerm.D = true
 					continue
 				}
 			}
 
 		}
 		currentPolyN = removeTerms(newPolyN)
-		fmt.Printf("currentPolyN: %s\n", currentPolyN)
 		i++
 	}
 	return currentPolyN
@@ -99,7 +146,7 @@ func PolyGenerator(codewords int) PolyN {
 func removeTerms(s PolyN) PolyN {
 	terms := PolyN{}
 	for _, term := range s {
-		if term.d == false {
+		if term.D == false {
 			terms = append(terms, term)
 		}
 	}
@@ -107,8 +154,8 @@ func removeTerms(s PolyN) PolyN {
 }
 
 func generatePolyN(n int) PolyN {
-	firstTerm := &Term{a: 0, c: 1, e: 1}
-	secondTerm := &Term{a: n-1, c: 1, e: 0}
+	firstTerm := &Term{A: 0, C: 1, E: 1}
+	secondTerm := &Term{A: n-1, C: 1, E: 0}
 
 	return PolyN{firstTerm, secondTerm}
 }

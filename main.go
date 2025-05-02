@@ -108,26 +108,54 @@ func main() {
 	// fmt.Println(decimals)
 	// fmt.Println(len(stringBits.String()))
 
-	polyN := core.PolyGenerator(13)
-
-	for _, term := range polyN {
-		fmt.Println(term.String())
-	}
 
 	qtdTerms := len(decimals)
-	fmt.Println(qtdTerms)
+	dataPolyN := core.PolyN{}
 
-//	for i, c := range decimals {
-//		// To make sure that the exponent of the lead term doesn't become too small during the division,
-//		// multiply the message polynomial by x^n where n is the number of error correction codewords that are needed. 
-//		// In this case n is 10, for 10 error correction codewords, so multiply the message polynomial by x^10
-//		e := (qtdTerms - (i+1)) + 10 
-//		a := core.LogTable[c]
-//		c = core.AlphaMap[a]
-//
-//		fmt.Printf("C: %d, E: %d, A:%d\n", c, e, a)
-//	}
+	for i, c := range decimals {
+		// To make sure that the exponent of the lead term doesn't become too small during the division,
+		// multiply the message polynomial by x^n where n is the number of error correction codewords that are needed. 
+		// In this case n is 10, for 10 error correction codewords, so multiply the message polynomial by x^10
+		e := (qtdTerms - (i+1)) + 10 
+		a := core.LogTable[c]
+		c = core.AlphaMap[a]
+		term := core.Term{A: a, C: int(c), E: e}
+		dataPolyN = append(dataPolyN, &term)
+	}
 
+	generatedPolyN := core.PolyGenerator(10)
+	// The lead term of the generator polynomial should also have the same exponent, so multiply by x15 to get
+	for _, term := range generatedPolyN {
+		term.E = term.E + 15
+	}
+	currentPolyN := dataPolyN 
+	polyNToMultiply := dataPolyN[0]
+	i := 0
+	for {
+		if i == qtdTerms {
+			break
+		}
+		
+		// Multiply the lead term of the message by the generatedPolyN
+		multResult := core.Multiply(polyNToMultiply, generatedPolyN) 
 
+		// Xor the result with the message Polynomial
+		currentPolyN = core.Xor(multResult, currentPolyN)
+
+		// The next multiplier will be the lead term of the XOR's result
+		polyNToMultiply = currentPolyN[0]
+
+		// Decrease one expoent from generatedPolyN
+		for _, term := range generatedPolyN {
+			term.E = term.E - 1
+		}
+		i++
+	}
+
+	errorCorrectionCodes := []int{}
+	for _, term := range currentPolyN {
+		errorCorrectionCodes = append(errorCorrectionCodes, term.C) 
+	}
+	fmt.Printf("Error Corrections codes: \n%v\n", errorCorrectionCodes)
 }
 
