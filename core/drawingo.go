@@ -1,0 +1,81 @@
+package core
+
+import (
+	"strings"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+
+	"os"
+)
+
+var black = color.RGBA{0, 0, 0, 255}
+var white = color.RGBA{255, 255, 255, 255}
+var debugColor = color.RGBA{0, 0, 255, 255}
+
+func drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.Color){
+	x := pos.X
+	y := pos.Y
+	p0 := (x * moduleSize) - moduleSize
+	p1 := (y * moduleSize) - moduleSize
+	p2 := x * moduleSize
+	p3 := y * moduleSize
+
+	rect := image.Rect(p0, p1, p2, p3)
+	draw.Draw(img, rect, &image.Uniform{fgcolor}, image.ZP, draw.Src)
+}
+
+func placeFinderPatterns(img draw.Image, sp image.Point) {
+	 for i := range 7 {
+	 	// outer black square
+		i++
+		drawModule(img, 5, image.Pt(i+sp.X, 1+sp.Y), black)
+	  	drawModule(img, 5, image.Pt(i+sp.X, 7+sp.Y), black)
+	 	drawModule(img, 5, image.Pt(sp.X+1,   i+sp.Y), black)
+	 	drawModule(img, 5, image.Pt(sp.X+7, i+sp.Y), black)
+	  }
+
+	 for i := range 3 {
+	 	// inner black square
+	  	drawModule(img, 5, image.Pt(i+3+sp.X,3+sp.Y), black)
+	  	drawModule(img, 5, image.Pt(i+3+sp.X,4+sp.Y), black)
+	  	drawModule(img, 5, image.Pt(i+3+sp.X,5+sp.Y), black)
+	  }
+}
+
+func DrawQRCode(version int, stringBits strings.Builder){
+	// ((V-1)*4)+21), where V is the QR code version.
+	qrCodeSize := ((version - 1) * 4 )+ 21
+
+	// Scale the size if it is to small
+	// Optional step
+	if qrCodeSize < 105 {
+		scale := 5
+		qrCodeSize = qrCodeSize * scale
+	}
+	img := image.NewRGBA(image.Rect(0,0,qrCodeSize, qrCodeSize))
+	draw.Draw(img, img.Bounds(), &image.Uniform{white}, image.ZP, draw.Src)
+
+
+	// (0,0)
+	placeFinderPatterns(img, image.Pt(0, 0))
+
+	// ([(((V-1)*4)+21) - 7], 0)
+	placeFinderPatterns(img, image.Pt(14, 0))
+	
+	// (0,[(((V-1)*4)+21) - 7])
+	placeFinderPatterns(img, image.Pt(0, 14))
+	
+	file, err := os.Create("/home/iago/Desktop/img.png")
+	if err != nil {
+		panic(err)
+	}
+
+	if err := png.Encode(file, img); err != nil {
+		panic(err)
+	}
+
+	fmt.Println("An image was generated")
+}

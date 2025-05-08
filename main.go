@@ -104,9 +104,6 @@ func main() {
 		}
 	}
 	decimals := core.BinaryToDecimal(stringBits.String())
-	// fmt.Println(stringBits.String())
-	// fmt.Println(decimals)
-	// fmt.Println(len(stringBits.String()))
 
 
 	qtdTerms := len(decimals)
@@ -155,7 +152,14 @@ func main() {
 	errorCorrectionCodes := []int{}
 	for _, term := range currentPolyN {
 		errorCorrectionCodes = append(errorCorrectionCodes, term.C) 
+		bits := fmt.Sprintf("%08b", term.C)
+		stringBits.WriteString(bits)
 	}
-	fmt.Printf("Error Corrections codes: \n%v\n", errorCorrectionCodes)
+	// fmt.Printf("Error Corrections codes: \n%v\n", errorCorrectionCodes)
+
+	// fmt.Println(stringBits.String())
+	// fmt.Println(len(stringBits.String()))
+	core.DrawQRCode(1, stringBits)
 }
+
 
