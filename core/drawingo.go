@@ -29,7 +29,27 @@ func drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.C
 }
 
 func placeDarkModule(img draw.Image, sp image.Point) {
-	drawModule(img, 5, image.Pt(sp.X+1, sp.Y+1), debugColor)
+	drawModule(img, 5, image.Pt(sp.X+1, sp.Y+1), black)
+}
+
+func placeReservedArea(img draw.Image) {
+	for i := range 9 {
+		// top-left finder pattern
+		i++
+		if i == 6 {
+			continue
+		}
+		drawModule(img, 5, image.Pt(9, i), debugColor)
+		drawModule(img, 5, image.Pt(i, 9), debugColor)
+	}
+	for i := range 8 {
+		// top-right finder pattern
+		drawModule(img, 5, image.Pt(14+i, 9), debugColor)
+	}
+	for i := range 7 {
+		// bottom-left finder pattern
+		drawModule(img, 5, image.Pt(9, 15+i), debugColor)
+	}
 }
 
 func placeModuleSeparator(img draw.Image, sp image.Point) {
@@ -124,6 +144,9 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	// (8, [(4 * 1) + 9])
 	// (8, 13)
 	placeDarkModule(img, image.Pt(8, 13))
+
+	// QRCode version 7 are larger
+	placeReservedArea(img)
 
 	file, err := os.Create("/home/iago/Desktop/img.png")
 	if err != nil {
