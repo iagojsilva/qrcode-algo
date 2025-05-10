@@ -43,6 +43,27 @@ func placeModuleSeparator(img draw.Image, sp image.Point) {
 		}
 	}
 }
+
+func placeTimingPatterns(img draw.Image, qrcodeSize int) {
+	// 7 size of finder pattern
+	// 1 from the separator module
+	start := 7 + 1
+	qtd := qrcodeSize - ((7 + 1) * 2)
+	row := 6
+
+	for i := range qtd {
+		i++
+		color := func() color.Color {
+			if i%2 == 0 {
+				return white
+			}
+			return black
+		}()
+		drawModule(img, 5, image.Pt(row, start+i), color)
+		drawModule(img, 5, image.Pt(start+i, row), color)
+	}
+}
+
 func placeFinderPatterns(img draw.Image, sp image.Point) {
 	for i := range 7 {
 		// outer black square
@@ -63,7 +84,8 @@ func placeFinderPatterns(img draw.Image, sp image.Point) {
 
 func DrawQRCode(version int, stringBits strings.Builder) {
 	// ((V-1)*4)+21), where V is the QR code version.
-	qrCodeSize := ((version - 1) * 4) + 21
+	qrCodeOriginalSize := ((version - 1) * 4) + 21
+	qrCodeSize := qrCodeOriginalSize
 
 	// Scale the size if it is to small
 	// Optional step
@@ -88,6 +110,9 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	placeFinderPatterns(img, image.Pt(0, 14))
 	// Module separator
 	placeModuleSeparator(img, image.Pt(0, 14))
+	// TODO: Add the Alignment Pattern for version 2 and higher
+
+	placeTimingPatterns(img, qrCodeOriginalSize)
 
 	file, err := os.Create("/home/iago/Desktop/img.png")
 	if err != nil {
