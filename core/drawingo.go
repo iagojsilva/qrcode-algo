@@ -27,6 +27,11 @@ func drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.C
 	rect := image.Rect(p0, p1, p2, p3)
 	draw.Draw(img, rect, &image.Uniform{fgcolor}, image.ZP, draw.Src)
 }
+
+func placeDarkModule(img draw.Image, sp image.Point) {
+	drawModule(img, 5, image.Pt(sp.X+1, sp.Y+1), debugColor)
+}
+
 func placeModuleSeparator(img draw.Image, sp image.Point) {
 	for i := range 9 {
 		// outer black square
@@ -113,6 +118,12 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	// TODO: Add the Alignment Pattern for version 2 and higher
 
 	placeTimingPatterns(img, qrCodeOriginalSize)
+
+	// (8, [(4 * V) + 9])
+	// Version 1
+	// (8, [(4 * 1) + 9])
+	// (8, 13)
+	placeDarkModule(img, image.Pt(8, 13))
 
 	file, err := os.Create("/home/iago/Desktop/img.png")
 	if err != nil {
