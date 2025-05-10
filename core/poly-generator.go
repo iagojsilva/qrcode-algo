@@ -100,7 +100,7 @@ func PolyGenerator(codewords int) PolyN {
 			return currentPolyN
 		}
 
-		nextPolyN := generatePolyN(i+1)
+		nextPolyN := generatePolyN(i + 1)
 
 		newPolyN := PolyN{}
 		for _, term := range currentPolyN {
@@ -112,7 +112,7 @@ func PolyGenerator(codewords int) PolyN {
 
 		for i, term := range newPolyN {
 			if term.A > 255 {
-				newA := term.A % 256 + int(math.Floor(float64(term.A / 256)))
+				newA := term.A%256 + int(math.Floor(float64(term.A/256)))
 				term.A = newA
 			}
 			for y, nextTerm := range newPolyN {
@@ -142,7 +142,6 @@ func PolyGenerator(codewords int) PolyN {
 	return currentPolyN
 }
 
-
 func removeTerms(s PolyN) PolyN {
 	terms := PolyN{}
 	for _, term := range s {
@@ -155,7 +154,7 @@ func removeTerms(s PolyN) PolyN {
 
 func generatePolyN(n int) PolyN {
 	firstTerm := &Term{A: 0, C: 1, E: 1}
-	secondTerm := &Term{A: n-1, C: 1, E: 0}
+	secondTerm := &Term{A: n - 1, C: 1, E: 0}
 
 	return PolyN{firstTerm, secondTerm}
 }

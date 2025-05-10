@@ -1,11 +1,11 @@
 package core
 
 import (
-	"fmt"
 	"bufio"
-	"strings"
-	"strconv"
+	"fmt"
 	"io"
+	"strconv"
+	"strings"
 )
 
 func BinaryToDecimal(stringBits string) []int64 {
@@ -15,7 +15,7 @@ func BinaryToDecimal(stringBits string) []int64 {
 	// length indicator depends on the version
 	scanner := bufio.NewScanner(strings.NewReader(stringBits))
 
-	// 8 bits 
+	// 8 bits
 	char := 8
 
 	split := func(data []byte, atEOF bool) (advance int, token []byte, err error) {
@@ -27,7 +27,7 @@ func BinaryToDecimal(stringBits string) []int64 {
 		}
 		return char, data[:char], nil
 
-	}	
+	}
 	scanner.Split(split)
 
 	decimals := []int64{}

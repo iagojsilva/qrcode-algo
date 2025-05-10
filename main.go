@@ -2,27 +2,27 @@ package main
 
 import (
 	"fmt"
-	"strings"
 	"math"
+	"strings"
 
 	"github.com/iagojsilva/qrcode-algo/core"
 )
 
 func SelectMode(text string) core.Mode {
-  isNumeric := core.NumericMode(text)
-  if isNumeric {
-    return core.Numeric
-  }
-  alphanumeric := core.AlphanumericMode(text)
-  if alphanumeric {
-    return core.AlphaNumeric
-  }
-  return core.Byte
+	isNumeric := core.NumericMode(text)
+	if isNumeric {
+		return core.Numeric
+	}
+	alphanumeric := core.AlphanumericMode(text)
+	if alphanumeric {
+		return core.AlphaNumeric
+	}
+	return core.Byte
 }
 
 func main() {
 	// version: 1-Q
-	
+
 	input := "HELLO WORLD"
 	mode := SelectMode(input)
 	var stringBits strings.Builder
@@ -75,7 +75,7 @@ func main() {
 	bitStringLen = len(stringBits.String())
 	// 8 means 8 bits
 	// Making the string length multiple of 8
-	if bitStringLen % 8 != 0 {
+	if bitStringLen%8 != 0 {
 		division := float64(bitStringLen) / 8.0
 		n := math.Ceil(division)
 		multiple := n * 8
@@ -96,7 +96,7 @@ func main() {
 		// fmt.Printf("remaning: %d, pad: %d\n", remaining, pad)
 
 		for i := range pad {
-			if i % 2 == 0 {
+			if i%2 == 0 {
 				stringBits.WriteString("11101100")
 				continue
 			}
@@ -105,15 +105,14 @@ func main() {
 	}
 	decimals := core.BinaryToDecimal(stringBits.String())
 
-
 	qtdTerms := len(decimals)
 	dataPolyN := core.PolyN{}
 
 	for i, c := range decimals {
 		// To make sure that the exponent of the lead term doesn't become too small during the division,
-		// multiply the message polynomial by x^n where n is the number of error correction codewords that are needed. 
+		// multiply the message polynomial by x^n where n is the number of error correction codewords that are needed.
 		// In this case n is 10, for 10 error correction codewords, so multiply the message polynomial by x^10
-		e := (qtdTerms - (i+1)) + 10 
+		e := (qtdTerms - (i + 1)) + 10
 		a := core.LogTable[c]
 		c = core.AlphaMap[a]
 		term := core.Term{A: a, C: int(c), E: e}
@@ -125,16 +124,16 @@ func main() {
 	for _, term := range generatedPolyN {
 		term.E = term.E + 15
 	}
-	currentPolyN := dataPolyN 
+	currentPolyN := dataPolyN
 	polyNToMultiply := dataPolyN[0]
 	i := 0
 	for {
 		if i == qtdTerms {
 			break
 		}
-		
+
 		// Multiply the lead term of the message by the generatedPolyN
-		multResult := core.Multiply(polyNToMultiply, generatedPolyN) 
+		multResult := core.Multiply(polyNToMultiply, generatedPolyN)
 
 		// Xor the result with the message Polynomial
 		currentPolyN = core.Xor(multResult, currentPolyN)
@@ -151,7 +150,7 @@ func main() {
 
 	errorCorrectionCodes := []int{}
 	for _, term := range currentPolyN {
-		errorCorrectionCodes = append(errorCorrectionCodes, term.C) 
+		errorCorrectionCodes = append(errorCorrectionCodes, term.C)
 		bits := fmt.Sprintf("%08b", term.C)
 		stringBits.WriteString(bits)
 	}
@@ -161,5 +160,3 @@ func main() {
 	// fmt.Println(len(stringBits.String()))
 	core.DrawQRCode(1, stringBits)
 }
-
-
