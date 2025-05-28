@@ -7,6 +7,9 @@ import (
 	"image/draw"
 	"image/png"
 	"strings"
+	"bufio"
+	"io"
+	"bytes"
 
 	"os"
 )
@@ -30,6 +33,60 @@ func drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.C
 
 func placeDarkModule(img draw.Image, sp image.Point) {
 	drawModule(img, 5, image.Pt(sp.X+1, sp.Y+1), black)
+}
+
+func placeDataBits(img draw.Image, stringBits string) {
+	reservedAreaX := 9
+	bitsPerColumn := 20 - reservedAreaX
+	scanner := bufio.NewScanner(bytes.NewReader([]byte(stringBits)))
+
+	split := func(data []byte, atEOF bool) (advance int, token []byte, err error) {
+		if atEOF {
+			return 0, nil, io.EOF
+		}
+		if len(data) >= bitsPerColumn {
+			return bitsPerColumn, data[:bitsPerColumn], nil
+		}
+		return len(data), data, nil
+	}
+
+	scanner.Split(split)
+
+	bits := []string{}
+
+	for scanner.Scan() {
+		stringBits := scanner.Text()
+		bits = append(bits, stringBits)
+	}
+
+	if err := scanner.Err(); err != nil {
+		if err != io.EOF {
+			panic(err)
+		}
+	}
+
+	for i, stringBits := range bits {
+		i++
+		for innerI, bit := range stringBits {
+			innerI++
+			color := func() color.Color {
+				if string(bit) == "0" {
+					return white
+				}
+				return black
+			}()
+			y, sign := func() (int, int) {
+				if i % 2 == 0 {
+					return 9, +1
+				}
+				return 21, -1
+			}()
+			y = y + (innerI * sign)
+			x := 21 - i
+			drawModule(img, 5, image.Pt(x, y), color)
+		}
+	}
+
 }
 
 func placeReservedArea(img draw.Image) {
@@ -107,53 +164,101 @@ func placeFinderPatterns(img draw.Image, sp image.Point) {
 	}
 }
 
-func DrawQRCode(version int, stringBits strings.Builder) {
-	// ((V-1)*4)+21), where V is the QR code version.
-	qrCodeOriginalSize := ((version - 1) * 4) + 21
-	qrCodeSize := qrCodeOriginalSize
 
+type QRCode struct {
+  OriginalSize int
+  Size int
+  Scale int
+  Patterns []Pattern
+
+  img draw.Image
+}
+
+func NewQRCode(originalSize int) *QRCode {
 	// Scale the size if it is to small
 	// Optional step
-	if qrCodeSize < 105 {
-		scale := 5
-		qrCodeSize = qrCodeSize * scale
+	// TODO: Define scale based on the size of the QR. If it is too small it needs to be scaled up.
+	scale := 1
+	if originalSize < 105 {
+		scale = 5
 	}
-	img := image.NewRGBA(image.Rect(0, 0, qrCodeSize, qrCodeSize))
+	size := originalSize * scale;
+	img := image.NewRGBA(image.Rect(0, 0, size, size))
 	draw.Draw(img, img.Bounds(), &image.Uniform{gray}, image.ZP, draw.Src)
+	return &QRCode{
+		OriginalSize: originalSize,
+		Size: size,
+		Scale: scale,
+		img: img,
+	}
+}
+
+func (q *QRCode) AddFinderPattern(x, y int) {
+	placeFinderPatterns(q.img, image.Pt(x, y));
+	q.Patterns = append(q.Patterns, NewPattern(Finder, x, y))
+}
+
+func (q *QRCode) AddModuleSeparator(x, y int) {
+	placeModuleSeparator(q.img, image.Pt(x, y))
+	q.Patterns = append(q.Patterns, NewPattern(ModuleSeparator, x, y))
+}
+
+func (q *QRCode) AddTimingPattern() {
+	placeTimingPatterns(q.img, q.OriginalSize)
+	q.Patterns = append(q.Patterns, NewPattern(Timing, 0, 0))
+}
+
+func (q *QRCode) AddDarkModule(x, y int) {
+	placeDarkModule(q.img, image.Pt(x, y))
+	q.Patterns = append(q.Patterns, NewPattern(DarkModule, x, y))
+}
+
+func (q *QRCode) AddReservedArea() {
+	placeReservedArea(q.img)
+    q.Patterns = append(q.Patterns, NewPattern(ReservedArea, 0, 0))
+}
+
+func DrawQRCode(version int, stringBits strings.Builder) {
+	// ((V-1)*4)+21), where V is the QR code version.
+	originalSize := ((version - 1) * 4) + 21
+	qrCode := NewQRCode(originalSize)
 
 	// (0,0)
-	placeFinderPatterns(img, image.Pt(0, 0))
-	// Module separator
-	placeModuleSeparator(img, image.Pt(0, 0))
+	qrCode.AddFinderPattern(0,0)
+	qrCode.AddModuleSeparator(0,0)
 
 	// ([(((V-1)*4)+21) - 7], 0)
-	placeFinderPatterns(img, image.Pt(14, 0))
-	// Module separator
-	placeModuleSeparator(img, image.Pt(14, 0))
+	qrCode.AddFinderPattern(14,0)
+	qrCode.AddModuleSeparator(14,0)
 
 	// (0,[(((V-1)*4)+21) - 7])
-	placeFinderPatterns(img, image.Pt(0, 14))
-	// Module separator
-	placeModuleSeparator(img, image.Pt(0, 14))
-	// TODO: Add the Alignment Pattern for version 2 and higher
+	qrCode.AddFinderPattern(0,14)
+	qrCode.AddModuleSeparator(0,14)
 
-	placeTimingPatterns(img, qrCodeOriginalSize)
+	// TODO: Add the Alignment Pattern for version 2 and higher
+	// placeTimingPatterns(qrCode.img, qrCode.OriginalSize)
+	qrCode.AddTimingPattern()
 
 	// (8, [(4 * V) + 9])
 	// Version 1
 	// (8, [(4 * 1) + 9])
 	// (8, 13)
-	placeDarkModule(img, image.Pt(8, 13))
+	qrCode.AddDarkModule(8, 13)
 
-	// QRCode version 7 are larger
-	placeReservedArea(img)
+	// TODO: QRCode version 7 are larger
+	qrCode.AddReservedArea()
+
+	// Place data bits
+	// TODO: patterns is not being take into account
+	placeDataBits(qrCode.img, stringBits.String())
+	fmt.Println(qrCode.Patterns)
 
 	file, err := os.Create("/home/iago/Desktop/img.png")
 	if err != nil {
 		panic(err)
 	}
 
-	if err := png.Encode(file, img); err != nil {
+	if err := png.Encode(file, qrCode.img); err != nil {
 		panic(err)
 	}
 
