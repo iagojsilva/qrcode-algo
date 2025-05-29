@@ -31,11 +31,13 @@ func drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.C
 	draw.Draw(img, rect, &image.Uniform{fgcolor}, image.ZP, draw.Src)
 }
 
-func placeDarkModule(img draw.Image, sp image.Point) {
-	drawModule(img, 5, image.Pt(sp.X+1, sp.Y+1), black)
+func getDarkModule(img draw.Image, sp image.Point) []Coord {
+	point := image.Pt(sp.X+1, sp.Y+1)
+	coord := NewCoord(point, black)
+	return []Coord{coord}
 }
 
-func placeDataBits(img draw.Image, stringBits string) {
+func (q *QRCode) placeDataBits(stringBits string) {
 	reservedAreaX := 9
 	bitsPerColumn := 20 - reservedAreaX
 	scanner := bufio.NewScanner(bytes.NewReader([]byte(stringBits)))
@@ -65,73 +67,125 @@ func placeDataBits(img draw.Image, stringBits string) {
 		}
 	}
 
-	for i, stringBits := range bits {
-		i++
-		for innerI, bit := range stringBits {
-			innerI++
-			color := func() color.Color {
-				if string(bit) == "0" {
-					return white
-				}
-				return black
-			}()
-			y, sign := func() (int, int) {
-				if i % 2 == 0 {
-					return 9, +1
-				}
-				return 21, -1
-			}()
-			y = y + (innerI * sign)
-			x := 21 - i
-			drawModule(img, 5, image.Pt(x, y), color)
+	for columnIndex, columnBits := range bits {
+		columnIndex++
+		for moduleIndex, bit := range columnBits {
+			moduleIndex++
+			color := moduleColor(bit)
+			y, sign := direction(columnIndex)
+			y = y + (moduleIndex * sign)
+			x := 21 - columnIndex
+			_, match := q.PatternOverlap(x, y)
+			if match == true {
+				// switch direction
+				// fmt.Printf("overlap found at: x: %d, y: %d\n", x, y)
+				// fmt.Println(pattern)
+				continue
+			}
+			drawModule(q.img, 5, image.Pt(x, y), color)
 		}
 	}
 
 }
 
-func placeReservedArea(img draw.Image) {
+func (q *QRCode) PatternOverlap(x,y int) (*Pattern, bool) {
+	for _, pattern := range q.Patterns {
+		match := isWithin(image.Pt(x,y), pattern.Coords)
+		if match {
+			return &pattern, true
+		}
+	}
+	return nil, false
+}
+
+func isWithin(target image.Point, coords []Coord) bool {
+	for _, coord := range coords {
+		if coord.point == target {
+			return true
+		}
+	}
+	return false
+}
+
+func moduleColor(bit rune) color.Color {
+	if string(bit) == "0" {
+		return white
+	}
+	return black
+}
+
+func direction(index int) (int, int) {
+	if index % 2 == 0 {
+		return 9, +1
+	}
+	return 21, -1
+}
+
+func getReservedArea(img draw.Image) []Coord {
+	coords := []Coord{}
 	for i := range 9 {
 		// top-left finder pattern
 		i++
 		if i == 6 {
 			continue
 		}
-		drawModule(img, 5, image.Pt(9, i), debugColor)
-		drawModule(img, 5, image.Pt(i, 9), debugColor)
+		point1 := image.Pt(9, i)
+		coord1 := NewCoord(point1, debugColor)
+
+		point2 := image.Pt(i, 9)
+		coord2 := NewCoord(point2, debugColor)
+		coords = append(coords, []Coord{coord1, coord2}...)
 	}
 	for i := range 8 {
 		// top-right finder pattern
-		drawModule(img, 5, image.Pt(14+i, 9), debugColor)
+		point := image.Pt(14+i, 9)
+		coord := NewCoord(point, debugColor)
+		coords = append(coords, coord)
 	}
 	for i := range 7 {
 		// bottom-left finder pattern
-		drawModule(img, 5, image.Pt(9, 15+i), debugColor)
+		point := image.Pt(9, 15+i)
+		coord := NewCoord(point, debugColor)
+		coords = append(coords, coord)
 	}
+	return coords
 }
 
-func placeModuleSeparator(img draw.Image, sp image.Point) {
+func getModuleSeparator(img draw.Image, sp image.Point) []Coord {
+	coords := []Coord{}
 	for i := range 9 {
 		// outer black square
 		if sp.X == 0 {
-			drawModule(img, 5, image.Pt(sp.X+8, i+sp.Y), white)
+			point := image.Pt(sp.X+8, i+sp.Y)
+			coord := NewCoord(point, white)
+			coords = append(coords, coord)
 		} else {
-			drawModule(img, 5, image.Pt(sp.X, i+sp.Y), white)
+			point := image.Pt(sp.X, i+sp.Y)
+			coord := NewCoord(point, white)
+			coords = append(coords, coord)
 		}
 
 		if sp.Y != 0 {
-			drawModule(img, 5, image.Pt(sp.X+i, sp.Y), white)
+			point := image.Pt(sp.X+i, sp.Y)
+			coord := NewCoord(point, white)
+			coords = append(coords, coord)
 		} else {
-			drawModule(img, 5, image.Pt(sp.X+i, 8+sp.Y), white)
+			point := image.Pt(sp.X+i, 8+sp.Y)
+			coord := NewCoord(point, white)
+			coords = append(coords, coord)
 		}
 	}
+	return coords
 }
 
-func placeTimingPatterns(img draw.Image, qrcodeSize int) {
+func getTimingPatterns(img draw.Image, qrcodeSize int) []Coord {
 	// 7 size of finder pattern
 	// 1 from the separator module
 	start := 7 + 1
 	qtd := qrcodeSize - ((7 + 1) * 2)
 	row := 6
+
+	coords := []Coord{}
 
 	for i := range qtd {
 		i++
@@ -141,27 +195,52 @@ func placeTimingPatterns(img draw.Image, qrcodeSize int) {
 			}
 			return black
 		}()
-		drawModule(img, 5, image.Pt(row, start+i), color)
-		drawModule(img, 5, image.Pt(start+i, row), color)
+		point1 := image.Pt(row, start+i)
+		coord1 := NewCoord(point1, color)
+
+		point2 := image.Pt(start+i, row)
+		coord2 := NewCoord(point2, color)
+
+		coords = append(coords, []Coord{coord1, coord2}...)
 	}
+	return coords
 }
 
-func placeFinderPatterns(img draw.Image, sp image.Point) {
+func getFinderPatterns(img draw.Image, sp image.Point) []Coord {
+	coords := []Coord{}
 	for i := range 7 {
 		// outer black square
 		i++
-		drawModule(img, 5, image.Pt(i+sp.X, 1+sp.Y), black)
-		drawModule(img, 5, image.Pt(i+sp.X, 7+sp.Y), black)
-		drawModule(img, 5, image.Pt(sp.X+1, i+sp.Y), black)
-		drawModule(img, 5, image.Pt(sp.X+7, i+sp.Y), black)
+		point1 := image.Pt(i+sp.X, 1+sp.Y)
+		coord1 := NewCoord(point1, black)
+
+		point2 := image.Pt(i+sp.X, 7+sp.Y)
+		coord2 := NewCoord(point2, black)
+
+		point3 := image.Pt(sp.X+1, i+sp.Y)
+		coord3 := NewCoord(point3, black)
+
+		point4 := image.Pt(sp.X+7, i+sp.Y)
+		coord4 := NewCoord(point4, black)
+
+		coords = append(coords, []Coord{coord1, coord2, coord3, coord4}...)
 	}
 
 	for i := range 3 {
 		// inner black square
-		drawModule(img, 5, image.Pt(i+3+sp.X, 3+sp.Y), black)
-		drawModule(img, 5, image.Pt(i+3+sp.X, 4+sp.Y), black)
-		drawModule(img, 5, image.Pt(i+3+sp.X, 5+sp.Y), black)
+
+		point1 := image.Pt(i+3+sp.X, 3+sp.Y)
+		coord1 := NewCoord(point1, black)
+
+		point2 := image.Pt(i+3+sp.X, 4+sp.Y)
+		coord2 := NewCoord(point2, black)
+
+		point3 := image.Pt(i+3+sp.X, 5+sp.Y)
+		coord3 := NewCoord(point3, black)
+
+		coords = append(coords, []Coord{coord1, coord2, coord3}...)
 	}
+	return coords
 }
 
 
@@ -193,29 +272,40 @@ func NewQRCode(originalSize int) *QRCode {
 	}
 }
 
+func (q *QRCode) drawCoords(coords []Coord) {
+	for _, coord := range coords {
+		drawModule(q.img, 5, coord.point, coord.color)
+	}
+}
+
 func (q *QRCode) AddFinderPattern(x, y int) {
-	placeFinderPatterns(q.img, image.Pt(x, y));
-	q.Patterns = append(q.Patterns, NewPattern(Finder, x, y))
+	coords := getFinderPatterns(q.img, image.Pt(x, y))
+	q.drawCoords(coords)
+	q.Patterns = append(q.Patterns, NewPattern(Finder, coords))
 }
 
 func (q *QRCode) AddModuleSeparator(x, y int) {
-	placeModuleSeparator(q.img, image.Pt(x, y))
-	q.Patterns = append(q.Patterns, NewPattern(ModuleSeparator, x, y))
+	coords := getModuleSeparator(q.img, image.Pt(x, y))
+	q.drawCoords(coords)
+	q.Patterns = append(q.Patterns, NewPattern(ModuleSeparator, coords))
 }
 
 func (q *QRCode) AddTimingPattern() {
-	placeTimingPatterns(q.img, q.OriginalSize)
-	q.Patterns = append(q.Patterns, NewPattern(Timing, 0, 0))
+	coords := getTimingPatterns(q.img, q.OriginalSize)
+	q.drawCoords(coords)
+	q.Patterns = append(q.Patterns, NewPattern(Timing, coords))
 }
 
 func (q *QRCode) AddDarkModule(x, y int) {
-	placeDarkModule(q.img, image.Pt(x, y))
-	q.Patterns = append(q.Patterns, NewPattern(DarkModule, x, y))
+	coords := getDarkModule(q.img, image.Pt(x, y))
+	q.drawCoords(coords)
+	q.Patterns = append(q.Patterns, NewPattern(DarkModule, coords))
 }
 
 func (q *QRCode) AddReservedArea() {
-	placeReservedArea(q.img)
-    q.Patterns = append(q.Patterns, NewPattern(ReservedArea, 0, 0))
+	coords := getReservedArea(q.img)
+	q.drawCoords(coords)
+    q.Patterns = append(q.Patterns, NewPattern(ReservedArea, coords))
 }
 
 func DrawQRCode(version int, stringBits strings.Builder) {
@@ -250,8 +340,7 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 
 	// Place data bits
 	// TODO: patterns is not being take into account
-	placeDataBits(qrCode.img, stringBits.String())
-	fmt.Println(qrCode.Patterns)
+	qrCode.placeDataBits(stringBits.String())
 
 	file, err := os.Create("/home/iago/Desktop/img.png")
 	if err != nil {

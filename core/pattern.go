@@ -1,5 +1,10 @@
 package core
 
+import (
+	"image"
+	"image/color"
+)
+
 type PatternType int
 
 const (
@@ -10,18 +15,26 @@ const (
 	ReservedArea
 )
 
-type PatternCoords struct {
-	x,y int
+func NewCoord(point image.Point, color color.Color) Coord {
+	return Coord{
+		point,
+		color,
+	}
+}
+
+type Coord struct {
+	point image.Point 
+	color color.Color
 }
 
 type Pattern struct {
    Type    PatternType
-   Coords  PatternCoords 
+   Coords  []Coord
 }
 
-func NewPattern(patternType PatternType, x, y int) Pattern {
+func NewPattern(patternType PatternType, coords []Coord) Pattern {
 	return Pattern{
 		Type: patternType,
-		Coords: PatternCoords{x,y},
+		Coords: coords,
 	}
 }
