@@ -23,18 +23,18 @@ func NewCoord(point image.Point, color color.Color) Coord {
 }
 
 type Coord struct {
-	point image.Point 
+	point image.Point
 	color color.Color
 }
 
 type Pattern struct {
-   Type    PatternType
-   Coords  []Coord
+	Type   PatternType
+	Coords []Coord
 }
 
 func NewPattern(patternType PatternType, coords []Coord) Pattern {
 	return Pattern{
-		Type: patternType,
+		Type:   patternType,
 		Coords: coords,
 	}
 }

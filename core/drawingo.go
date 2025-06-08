@@ -6,91 +6,128 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"math"
 	"strings"
-	"bufio"
-	"io"
-	"bytes"
 
 	"os"
 )
 
 var black = color.RGBA{0, 0, 0, 255}
 var gray = color.RGBA{216, 216, 216, 255}
+var red = color.RGBA{255, 0, 0, 255}
 var white = color.RGBA{255, 255, 255, 255}
 var debugColor = color.RGBA{0, 0, 255, 255}
-
-func drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.Color) {
-	x := pos.X
-	y := pos.Y
-	p0 := (x * moduleSize) - moduleSize
-	p1 := (y * moduleSize) - moduleSize
-	p2 := x * moduleSize
-	p3 := y * moduleSize
-
-	rect := image.Rect(p0, p1, p2, p3)
-	draw.Draw(img, rect, &image.Uniform{fgcolor}, image.ZP, draw.Src)
-}
+var purple = color.RGBA{138, 43, 226, 255}
 
 func getDarkModule(img draw.Image, sp image.Point) []Coord {
-	point := image.Pt(sp.X+1, sp.Y+1)
+	point := image.Pt(sp.X, sp.Y)
 	coord := NewCoord(point, black)
 	return []Coord{coord}
 }
 
-func (q *QRCode) placeDataBits(stringBits string) {
-	reservedAreaX := 9
-	bitsPerColumn := 20 - reservedAreaX
-	scanner := bufio.NewScanner(bytes.NewReader([]byte(stringBits)))
+type Direction string
 
-	split := func(data []byte, atEOF bool) (advance int, token []byte, err error) {
-		if atEOF {
-			return 0, nil, io.EOF
-		}
-		if len(data) >= bitsPerColumn {
-			return bitsPerColumn, data[:bitsPerColumn], nil
-		}
-		return len(data), data, nil
+const (
+	up   Direction = "up"
+	down Direction = "down"
+)
+
+func toggleDirection(direction Direction) Direction {
+	if direction == up {
+		return down
 	}
-
-	scanner.Split(split)
-
-	bits := []string{}
-
-	for scanner.Scan() {
-		stringBits := scanner.Text()
-		bits = append(bits, stringBits)
-	}
-
-	if err := scanner.Err(); err != nil {
-		if err != io.EOF {
-			panic(err)
-		}
-	}
-
-	for columnIndex, columnBits := range bits {
-		columnIndex++
-		for moduleIndex, bit := range columnBits {
-			moduleIndex++
-			color := moduleColor(bit)
-			y, sign := direction(columnIndex)
-			y = y + (moduleIndex * sign)
-			x := 21 - columnIndex
-			_, match := q.PatternOverlap(x, y)
-			if match == true {
-				// switch direction
-				// fmt.Printf("overlap found at: x: %d, y: %d\n", x, y)
-				// fmt.Println(pattern)
-				continue
-			}
-			drawModule(q.img, 5, image.Pt(x, y), color)
-		}
-	}
-
+	return up
 }
 
-func (q *QRCode) PatternOverlap(x,y int) (*Pattern, bool) {
+func isEdge(dx, dy, x, y int, direction Direction) bool {
+	// 1 + 1 = 2 / 2 = 1 % 2 == 1
+	// 3 + 1 = 4 / 2 = 2 % 2 == 0
+	// 5 + 1 = 6 / 2 = 3 % 2 == 1
+	isUpwards := direction == "up"
+	hitEdge := (y == 0 && isUpwards == true) || (y == 20 && isUpwards == false)
+	minDirection := math.Min(float64(dx), float64(dy))
+	return hitEdge && minDirection == float64(dx)
+}
+
+func changeDirection(dx, dy, x, y int, direction Direction) (int, int, int, Direction) {
+	if dx == 0 && dy == 0 {
+		return -1, 0, x, direction
+	}
+	if isEdge(dx, dy, x, y, direction) {
+		fmt.Print("isEdge: ")
+		fmt.Println(dx, dy, x, y)
+		direction = toggleDirection(direction)
+		return -1, 0, x - 1, direction
+	}
+
+	ySign := 1
+
+	if direction == down {
+		ySign = -1
+	}
+
+	if dx == -1 && dy == 0 {
+		return 1, -1 * ySign, x, direction
+	}
+	return -1, 0, x, direction
+}
+
+func applyDirection(dx, dy, x, y int) (int, int) {
+	return dx + x, dy + y
+}
+
+func (q *QRCode) getDataBitsCoords(stringBits string) []Coord {
+	x := q.OriginalSize - 1
+	y := q.OriginalSize - 1
+	direction := up
+	dx := 0
+	dy := 0
+	for i, _ := range stringBits {
+		pattern, match := q.PatternOverlap(x, y)
+		if match == true {
+			// switch direction
+			// fmt.Printf("overlap found at: x: %d, y: %d\n", x, y)
+			// fmt.Print("Before: ")
+			// fmt.Println(dx, dy, x, y)
+			dx, dy, x, y, direction = q.findNextAvailablePoint(dx, dy, x, y, direction, pattern)
+			// fmt.Print("after: ")
+			// fmt.Println(dx, dy, x, y)
+			// q.drawModule(q.img, q.Scale, image.Pt(x,y), moduleColor(bit))
+			// dx, dy, x, direction = changeDirection(dx, dy, x, y, direction)
+			// continue
+		}
+		fmt.Print("Here: ")
+		fmt.Println(dx, dy, x, y)
+		q.drawModule(q.img, q.Scale, image.Pt(x, y), purple)
+		// q.drawModule(q.img, q.Scale, image.Pt(x,y), moduleColor(bit))
+		dx, dy, x, direction = changeDirection(dx, dy, x, y, direction)
+		x, y = applyDirection(dx, dy, x, y)
+		if i == 24 {
+
+		}
+	}
+	fmt.Println("end")
+	return []Coord{}
+}
+
+func (q *QRCode) findNextAvailablePoint(dx, dy, x, y int, direction Direction, pattern *Pattern) (int, int, int, int, Direction) {
+	for {
+		dx, dy, x, direction = changeDirection(dx, dy, x, y, direction)
+		x, y = applyDirection(dx, dy, x, y)
+		match := isWithin(image.Pt(x, y), pattern.Coords)
+		if match == false {
+			overlapPattern, overlapMatch := q.PatternOverlap(x, y)
+			if overlapMatch == false {
+				return dx, dy, x, y, direction
+			}
+			pattern = overlapPattern
+		}
+	}
+}
+
+func (q *QRCode) PatternOverlap(x, y int) (*Pattern, bool) {
 	for _, pattern := range q.Patterns {
-		match := isWithin(image.Pt(x,y), pattern.Coords)
+		match := isWithin(image.Pt(x, y), pattern.Coords)
 		if match {
 			return &pattern, true
 		}
@@ -114,37 +151,29 @@ func moduleColor(bit rune) color.Color {
 	return black
 }
 
-func direction(index int) (int, int) {
-	if index % 2 == 0 {
-		return 9, +1
-	}
-	return 21, -1
-}
-
 func getReservedArea(img draw.Image) []Coord {
 	coords := []Coord{}
 	for i := range 9 {
 		// top-left finder pattern
-		i++
 		if i == 6 {
 			continue
 		}
-		point1 := image.Pt(9, i)
+		point1 := image.Pt(8, i)
 		coord1 := NewCoord(point1, debugColor)
 
-		point2 := image.Pt(i, 9)
+		point2 := image.Pt(i, 8)
 		coord2 := NewCoord(point2, debugColor)
 		coords = append(coords, []Coord{coord1, coord2}...)
 	}
 	for i := range 8 {
 		// top-right finder pattern
-		point := image.Pt(14+i, 9)
+		point := image.Pt(13+i, 8)
 		coord := NewCoord(point, debugColor)
 		coords = append(coords, coord)
 	}
 	for i := range 7 {
 		// bottom-left finder pattern
-		point := image.Pt(9, 15+i)
+		point := image.Pt(8, 14+i)
 		coord := NewCoord(point, debugColor)
 		coords = append(coords, coord)
 	}
@@ -153,10 +182,10 @@ func getReservedArea(img draw.Image) []Coord {
 
 func getModuleSeparator(img draw.Image, sp image.Point) []Coord {
 	coords := []Coord{}
-	for i := range 9 {
+	for i := range 8 {
 		// outer black square
 		if sp.X == 0 {
-			point := image.Pt(sp.X+8, i+sp.Y)
+			point := image.Pt(sp.X+7, i+sp.Y)
 			coord := NewCoord(point, white)
 			coords = append(coords, coord)
 		} else {
@@ -170,19 +199,20 @@ func getModuleSeparator(img draw.Image, sp image.Point) []Coord {
 			coord := NewCoord(point, white)
 			coords = append(coords, coord)
 		} else {
-			point := image.Pt(sp.X+i, 8+sp.Y)
+			point := image.Pt(sp.X+i, 7+sp.Y)
 			coord := NewCoord(point, white)
 			coords = append(coords, coord)
 		}
 	}
+	fmt.Println(coords)
 	return coords
 }
 
 func getTimingPatterns(img draw.Image, qrcodeSize int) []Coord {
 	// 7 size of finder pattern
 	// 1 from the separator module
-	start := 7 + 1
-	qtd := qrcodeSize - ((7 + 1) * 2)
+	start := 6 + 1
+	qtd := qrcodeSize - ((6 + 1) * 2)
 	row := 6
 
 	coords := []Coord{}
@@ -210,18 +240,34 @@ func getFinderPatterns(img draw.Image, sp image.Point) []Coord {
 	coords := []Coord{}
 	for i := range 7 {
 		// outer black square
-		i++
-		point1 := image.Pt(i+sp.X, 1+sp.Y)
+		point1 := image.Pt(i+sp.X, sp.Y)
 		coord1 := NewCoord(point1, black)
 
-		point2 := image.Pt(i+sp.X, 7+sp.Y)
+		point2 := image.Pt(i+sp.X, 6+sp.Y)
 		coord2 := NewCoord(point2, black)
 
-		point3 := image.Pt(sp.X+1, i+sp.Y)
+		point3 := image.Pt(sp.X, i+sp.Y)
 		coord3 := NewCoord(point3, black)
 
-		point4 := image.Pt(sp.X+7, i+sp.Y)
+		point4 := image.Pt(sp.X+6, i+sp.Y)
 		coord4 := NewCoord(point4, black)
+
+		coords = append(coords, []Coord{coord1, coord2, coord3, coord4}...)
+	}
+
+	for i := range 5 {
+		// outer black square
+		point1 := image.Pt(i+sp.X+1, 1+sp.Y)
+		coord1 := NewCoord(point1, white)
+
+		point2 := image.Pt(i+sp.X+1, 5+sp.Y)
+		coord2 := NewCoord(point2, white)
+
+		point3 := image.Pt(sp.X+1, i+sp.Y+1)
+		coord3 := NewCoord(point3, white)
+
+		point4 := image.Pt(sp.X+5, i+sp.Y+1)
+		coord4 := NewCoord(point4, white)
 
 		coords = append(coords, []Coord{coord1, coord2, coord3, coord4}...)
 	}
@@ -229,13 +275,13 @@ func getFinderPatterns(img draw.Image, sp image.Point) []Coord {
 	for i := range 3 {
 		// inner black square
 
-		point1 := image.Pt(i+3+sp.X, 3+sp.Y)
+		point1 := image.Pt(i+2+sp.X, 2+sp.Y)
 		coord1 := NewCoord(point1, black)
 
-		point2 := image.Pt(i+3+sp.X, 4+sp.Y)
+		point2 := image.Pt(i+2+sp.X, 3+sp.Y)
 		coord2 := NewCoord(point2, black)
 
-		point3 := image.Pt(i+3+sp.X, 5+sp.Y)
+		point3 := image.Pt(i+2+sp.X, 4+sp.Y)
 		coord3 := NewCoord(point3, black)
 
 		coords = append(coords, []Coord{coord1, coord2, coord3}...)
@@ -243,14 +289,13 @@ func getFinderPatterns(img draw.Image, sp image.Point) []Coord {
 	return coords
 }
 
-
 type QRCode struct {
-  OriginalSize int
-  Size int
-  Scale int
-  Patterns []Pattern
+	OriginalSize int
+	Size         int
+	Scale        int
+	Patterns     []Pattern
 
-  img draw.Image
+	img draw.Image
 }
 
 func NewQRCode(originalSize int) *QRCode {
@@ -261,20 +306,20 @@ func NewQRCode(originalSize int) *QRCode {
 	if originalSize < 105 {
 		scale = 5
 	}
-	size := originalSize * scale;
+	size := originalSize * scale
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
 	draw.Draw(img, img.Bounds(), &image.Uniform{gray}, image.ZP, draw.Src)
 	return &QRCode{
 		OriginalSize: originalSize,
-		Size: size,
-		Scale: scale,
-		img: img,
+		Size:         size,
+		Scale:        scale,
+		img:          img,
 	}
 }
 
 func (q *QRCode) drawCoords(coords []Coord) {
 	for _, coord := range coords {
-		drawModule(q.img, 5, coord.point, coord.color)
+		q.drawModule(q.img, 5, coord.point, coord.color)
 	}
 }
 
@@ -305,7 +350,12 @@ func (q *QRCode) AddDarkModule(x, y int) {
 func (q *QRCode) AddReservedArea() {
 	coords := getReservedArea(q.img)
 	q.drawCoords(coords)
-    q.Patterns = append(q.Patterns, NewPattern(ReservedArea, coords))
+	q.Patterns = append(q.Patterns, NewPattern(ReservedArea, coords))
+}
+
+func (q *QRCode) AddDataBits(stringBits string) {
+	coords := q.getDataBitsCoords(stringBits)
+	q.drawCoords(coords)
 }
 
 func DrawQRCode(version int, stringBits strings.Builder) {
@@ -314,19 +364,19 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	qrCode := NewQRCode(originalSize)
 
 	// (0,0)
-	qrCode.AddFinderPattern(0,0)
-	qrCode.AddModuleSeparator(0,0)
+	qrCode.AddFinderPattern(0, 0)
+	qrCode.AddModuleSeparator(0, 0)
 
-	// ([(((V-1)*4)+21) - 7], 0)
-	qrCode.AddFinderPattern(14,0)
-	qrCode.AddModuleSeparator(14,0)
+	// // ([(((V-1)*4)+21) - 7], 0)
+	qrCode.AddFinderPattern(14, 0)
+	qrCode.AddModuleSeparator(13, 0)
 
 	// (0,[(((V-1)*4)+21) - 7])
-	qrCode.AddFinderPattern(0,14)
-	qrCode.AddModuleSeparator(0,14)
+	qrCode.AddFinderPattern(0, 14)
+	qrCode.AddModuleSeparator(0, 13)
 
-	// TODO: Add the Alignment Pattern for version 2 and higher
-	// placeTimingPatterns(qrCode.img, qrCode.OriginalSize)
+	// // TODO: Add the Alignment Pattern for version 2 and higher
+	// // placeTimingPatterns(qrCode.img, qrCode.OriginalSize)
 	qrCode.AddTimingPattern()
 
 	// (8, [(4 * V) + 9])
@@ -335,12 +385,12 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	// (8, 13)
 	qrCode.AddDarkModule(8, 13)
 
-	// TODO: QRCode version 7 are larger
+	// // TODO: QRCode version 7 are larger
 	qrCode.AddReservedArea()
 
-	// Place data bits
-	// TODO: patterns is not being take into account
-	qrCode.placeDataBits(stringBits.String())
+	// // Place data bits
+	// // TODO: patterns is not being take into account
+	qrCode.AddDataBits(stringBits.String())
 
 	file, err := os.Create("/home/iago/Desktop/img.png")
 	if err != nil {
@@ -352,4 +402,37 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	}
 
 	fmt.Println("An image was generated")
+}
+
+func (q *QRCode) drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.Color) {
+	x := pos.X
+	y := pos.Y
+	if !q.inbounds(x, y) {
+		errorMessage := fmt.Sprintf("cannot draw x: %d and y: %d is out of bounds", x, y)
+		panic(errorMessage)
+	}
+	x++
+	y++
+	p0 := (x * moduleSize) - moduleSize
+	p1 := (y * moduleSize) - moduleSize
+	p2 := x * moduleSize
+	p3 := y * moduleSize
+	// fmt.Printf("p1(x: %d, y: %d), p2(x: %d, y: %d)\n", p0,p1,p2,p3)
+	fmt.Printf("x: %d, y: %d\n", x, y)
+
+	rect := image.Rect(p0, p1, p2, p3)
+	draw.Draw(img, rect, &image.Uniform{fgcolor}, image.ZP, draw.Src)
+
+	rect = image.Rect(p0+2, p1+2, p2-2, p3-2)
+	draw.Draw(img, rect, &image.Uniform{red}, image.ZP, draw.Src)
+}
+
+func (q *QRCode) inbounds(x, y int) bool {
+	if x >= q.OriginalSize {
+		return false
+	}
+	if y >= q.OriginalSize {
+		return false
+	}
+	return true
 }
