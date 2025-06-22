@@ -29,6 +29,8 @@ type Direction string
 const (
 	up   Direction = "up"
 	down Direction = "down"
+	sideUp Direction = "sideUp"
+	sideDown Direction = "sideDown"
 )
 
 func toggleDirection(direction Direction) Direction {
@@ -38,32 +40,42 @@ func toggleDirection(direction Direction) Direction {
 	return up
 }
 
-func isEdge(dx, dy, x, y int, direction Direction) bool {
+func isEdge(dx, dy, x, y int, direction Direction) (Direction, bool) {
 	isUpwards := direction == up
 	hitEdge := (y == 0 && isUpwards == true) || (y == 20 && isUpwards == false)
-	if hitEdge && dx == -1 {
-		fmt.Printf("aax: %d, y: %d, dx: %d, dy: %d\n", x, y, dx, dy)
-		return true
+	if direction == sideUp {
+		return down, true
 	}
-	return false
+	if direction == sideDown {
+		return up, true
+	}
+	if hitEdge && dx == -1 {
+		if isUpwards {
+			return sideUp, true
+		}
+		fmt.Println("falling here")
+		return sideDown, true
+	}
+	return direction, false
 }
 
 func changeDirection(dx, dy, x, y int, direction Direction) (int, int, int, Direction) {
-	if dx == 0 && dy == 0 {
+	if d, ok := isEdge(dx, dy, x, y, direction); ok {
+		fmt.Printf("isEdge: past direction: %s\n", direction)
+		direction = d
+		fmt.Printf("isEdge: new direction: %s\n", direction)
 		return -1, 0, x, direction
 	}
-	if isEdge(dx, dy, x, y, direction) {
-		direction = toggleDirection(direction)
-		if direction == up {
-			return -1, 0, x, direction
-		}
-		return -1, 0, x - 1, direction
-	}
+
 
 	ySign := 1
 
 	if direction == down {
 		ySign = -1
+	}
+
+	if x == 0 {
+		return 0, -1 * ySign, x, direction
 	}
 
 	if dx == -1 && dy == 0 {
@@ -73,7 +85,18 @@ func changeDirection(dx, dy, x, y int, direction Direction) (int, int, int, Dire
 }
 
 func applyDirection(dx, dy, x, y int) (int, int) {
-	return dx + x, dy + y
+	x, y = dx + x, dy + y
+	if x < 0 {
+		x = 0
+	}
+	if y < 0 {
+		x = 0
+	}
+	return x, y
+}
+
+func applyReverseDirection(dx, dy, x, y int) (int, int) {
+	return dx - x, dy - y
 }
 
 func (q *QRCode) getDataBitsCoords(stringBits string) []Coord {
@@ -87,27 +110,19 @@ func (q *QRCode) getDataBitsCoords(stringBits string) []Coord {
 	for i, _ := range stringBits {
 		pattern, match := q.PatternOverlap(x, y)
 		if match == true {
-			// switch direction
-			// fmt.Printf("overlap found at: x: %d, y: %d\n", x, y)
-			// fmt.Print("Before: ")
-			// fmt.Println(dx, dy, x, y)
-			fmt.Printf("OVERLAP: x: %d, y: %d\n", x, y)
+			fmt.Printf("OVERLAP AT: x: %d, y: %d, dx: %d, dy: %d, direction: %s\n", x, y, dx, dy, direction)
 			dx, dy, x, y, direction = q.findNextAvailablePoint(dx, dy, x, y, direction, pattern)
-			// fmt.Print("after: ")
-			// fmt.Println(dx, dy, x, y)
-			// q.drawModule(q.img, q.Scale, image.Pt(x,y), moduleColor(bit))
-			// dx, dy, x, direction = changeDirection(dx, dy, x, y, direction)
-			// continue
+			fmt.Printf("OVERLAP ESCAPE: x: %d, y: %d, dx: %d, dy: %d, direction: %s\n", x, y, dx, dy, direction)
 		}
 		fmt.Printf("Drew: x: %d, y: %d, dx: %d, dy: %d\n", x, y, dx, dy)
 		q.drawModule(q.img, q.Scale, image.Pt(x, y), purple)
 		count++
-		// q.drawModule(q.img, q.Scale, image.Pt(x,y), moduleColor(bit))
+		if i == 206 {
+			fmt.Printf("BREAK: x: %d, y: %d, dx: %d, dy: %d, direction: %s\n", x, y, dx, dy, direction)
+			// break
+		}
 		dx, dy, x, direction = changeDirection(dx, dy, x, y, direction)
 		x, y = applyDirection(dx, dy, x, y)
-		if i == 24 {
-			break
-		}
 	}
 	fmt.Printf("Count %d\n", count)
 	return []Coord{}
@@ -121,6 +136,9 @@ func (q *QRCode) findNextAvailablePoint(dx, dy, x, y int, direction Direction, p
 		if match == false {
 			overlapPattern, overlapMatch := q.PatternOverlap(x, y)
 			if overlapMatch == false {
+				if pattern.Type == Finder {
+					toggleDirection(direction)
+				}
 				return dx, dy, x, y, direction
 			}
 			pattern = overlapPattern
