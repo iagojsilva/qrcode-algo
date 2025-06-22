@@ -107,7 +107,7 @@ func (q *QRCode) getDataBitsCoords(stringBits string) []Coord {
 	dy := 0
 	fmt.Printf("stringBitsLength: %d\n", len(stringBits))
 	count := 0
-	for i, _ := range stringBits {
+	for i, bit := range stringBits {
 		pattern, match := q.PatternOverlap(x, y)
 		if match == true {
 			fmt.Printf("OVERLAP AT: x: %d, y: %d, dx: %d, dy: %d, direction: %s\n", x, y, dx, dy, direction)
@@ -115,7 +115,7 @@ func (q *QRCode) getDataBitsCoords(stringBits string) []Coord {
 			fmt.Printf("OVERLAP ESCAPE: x: %d, y: %d, dx: %d, dy: %d, direction: %s\n", x, y, dx, dy, direction)
 		}
 		fmt.Printf("Drew: x: %d, y: %d, dx: %d, dy: %d\n", x, y, dx, dy)
-		q.drawModule(q.img, q.Scale, image.Pt(x, y), purple)
+		q.drawModule(q.img, q.Scale, image.Pt(x, y), moduleColor(bit))
 		count++
 		if i == 206 {
 			fmt.Printf("BREAK: x: %d, y: %d, dx: %d, dy: %d, direction: %s\n", x, y, dx, dy, direction)
@@ -450,8 +450,8 @@ func (q *QRCode) drawModule(img draw.Image, moduleSize int, pos image.Point, fgc
 		count++
 	}
 
-	rect = image.Rect(p0+2, p1+2, p2-2, p3-2)
-	draw.Draw(img, rect, &image.Uniform{red}, image.ZP, draw.Src)
+	// rect = image.Rect(p0+2, p1+2, p2-2, p3-2)
+	// draw.Draw(img, rect, &image.Uniform{red}, image.ZP, draw.Src)
 }
 
 func (q *QRCode) inbounds(x, y int) bool {
