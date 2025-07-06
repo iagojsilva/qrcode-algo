@@ -53,7 +53,6 @@ func isEdge(dx, dy, x, y int, direction Direction) (Direction, bool) {
 		if isUpwards {
 			return sideUp, true
 		}
-		fmt.Println("falling here")
 		return sideDown, true
 	}
 	return direction, false
@@ -61,9 +60,7 @@ func isEdge(dx, dy, x, y int, direction Direction) (Direction, bool) {
 
 func changeDirection(dx, dy, x, y int, direction Direction) (int, int, int, Direction) {
 	if d, ok := isEdge(dx, dy, x, y, direction); ok {
-		fmt.Printf("isEdge: past direction: %s\n", direction)
 		direction = d
-		fmt.Printf("isEdge: new direction: %s\n", direction)
 		return -1, 0, x, direction
 	}
 
@@ -103,29 +100,19 @@ func (q *QRCode) getDataBitsCoords(stringBits string) []Coord {
 	x := q.OriginalSize - 1
 	y := q.OriginalSize - 1
 	direction := up
-	dx := 0
-	dy := 0
-	fmt.Printf("stringBitsLength: %d\n", len(stringBits))
-	count := 0
-	for i, bit := range stringBits {
+	dx, dy := 0, 0
+	coords := []Coord{}
+	for _, bit := range stringBits {
 		pattern, match := q.PatternOverlap(x, y)
 		if match == true {
-			fmt.Printf("OVERLAP AT: x: %d, y: %d, dx: %d, dy: %d, direction: %s\n", x, y, dx, dy, direction)
 			dx, dy, x, y, direction = q.findNextAvailablePoint(dx, dy, x, y, direction, pattern)
-			fmt.Printf("OVERLAP ESCAPE: x: %d, y: %d, dx: %d, dy: %d, direction: %s\n", x, y, dx, dy, direction)
 		}
-		fmt.Printf("Drew: x: %d, y: %d, dx: %d, dy: %d\n", x, y, dx, dy)
-		q.drawModule(q.img, q.Scale, image.Pt(x, y), moduleColor(bit))
-		count++
-		if i == 206 {
-			fmt.Printf("BREAK: x: %d, y: %d, dx: %d, dy: %d, direction: %s\n", x, y, dx, dy, direction)
-			// break
-		}
+		// q.drawModule(q.img, q.Scale, image.Pt(x, y), moduleColor(bit))
+		coords = append(coords, NewCoord(image.Pt(x, y), moduleColor(bit)))
 		dx, dy, x, direction = changeDirection(dx, dy, x, y, direction)
 		x, y = applyDirection(dx, dy, x, y)
 	}
-	fmt.Printf("Count %d\n", count)
-	return []Coord{}
+	return coords
 }
 
 func (q *QRCode) findNextAvailablePoint(dx, dy, x, y int, direction Direction, pattern *Pattern) (int, int, int, int, Direction) {
@@ -314,6 +301,7 @@ type QRCode struct {
 	Size         int
 	Scale        int
 	Patterns     []Pattern
+	DataCoords   []Coord
 
 	img draw.Image
 }
@@ -376,6 +364,7 @@ func (q *QRCode) AddReservedArea() {
 func (q *QRCode) AddDataBits(stringBits string) {
 	coords := q.getDataBitsCoords(stringBits)
 	q.drawCoords(coords)
+	q.DataCoords = coords
 }
 
 func DrawQRCode(version int, stringBits strings.Builder) {
@@ -396,7 +385,6 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	qrCode.AddModuleSeparator(0, 13)
 
 	// // TODO: Add the Alignment Pattern for version 2 and higher
-	// // placeTimingPatterns(qrCode.img, qrCode.OriginalSize)
 	qrCode.AddTimingPattern()
 
 	// (8, [(4 * V) + 9])
@@ -411,9 +399,10 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	// // Place data bits
 	// // TODO: patterns is not being take into account
 	qrCode.AddDataBits(stringBits.String())
-	fmt.Printf("count from maindrawing: %d\n", count)
 
-	file, err := os.Create("/home/iago/Desktop/img.png")
+	qrcodeFilename := "qrcode.png"
+
+	file, err := os.Create(qrcodeFilename)
 	if err != nil {
 		panic(err)
 	}
@@ -422,10 +411,8 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 		panic(err)
 	}
 
-	fmt.Println("An image was generated")
+	fmt.Println("QRCode image was generated")
 }
-
-var count = 0
 
 func (q *QRCode) drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.Color) {
 	x := pos.X
@@ -445,10 +432,6 @@ func (q *QRCode) drawModule(img draw.Image, moduleSize int, pos image.Point, fgc
 
 	rect := image.Rect(p0, p1, p2, p3)
 	draw.Draw(img, rect, &image.Uniform{fgcolor}, image.ZP, draw.Src)
-
-	if fgcolor == purple {
-		count++
-	}
 
 	// rect = image.Rect(p0+2, p1+2, p2-2, p3-2)
 	// draw.Draw(img, rect, &image.Uniform{red}, image.ZP, draw.Src)
