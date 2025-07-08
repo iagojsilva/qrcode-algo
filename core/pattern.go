@@ -2,8 +2,31 @@ package core
 
 import (
 	"image"
-	"image/color"
+	"strings"
 )
+
+type Bit int
+
+func toBits(sb strings.Builder) []Bit {
+	bits := []Bit{}
+	for _, char := range sb.String() {
+		bit := int(char - '0')
+		bits = append(bits, Bit(bit))
+	}
+	return bits
+}
+
+type Coord struct {
+	point image.Point
+	bit   Bit
+}
+
+func NewCoord(point image.Point, bit Bit) Coord {
+	return Coord{
+		point,
+		bit,
+	}
+}
 
 type PatternType int
 
@@ -14,18 +37,6 @@ const (
 	DarkModule
 	ReservedArea
 )
-
-func NewCoord(point image.Point, color color.Color) Coord {
-	return Coord{
-		point,
-		color,
-	}
-}
-
-type Coord struct {
-	point image.Point
-	color color.Color
-}
 
 type Pattern struct {
 	Type   PatternType
