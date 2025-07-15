@@ -16,6 +16,11 @@
       packages = with pkgs; [
         air 
       ];
+
+      shellHook = ''
+        clear
+        export PS1="\[\033[1;32m\][iago@nix:\W]\$\[\033[0m\] "
+      '';
     };
   };
 }
