@@ -17,14 +17,16 @@ func toBits(sb strings.Builder) []Bit {
 }
 
 type Coord struct {
-	point image.Point
-	bit   Bit
+	point  image.Point
+	bit    Bit
+	masked bool
 }
 
-func NewCoord(point image.Point, bit Bit) Coord {
+func NewCoord(point image.Point, bit Bit, masked bool) Coord {
 	return Coord{
 		point,
 		bit,
+		masked,
 	}
 }
 

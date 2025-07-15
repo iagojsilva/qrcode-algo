@@ -30,7 +30,7 @@ var bitToColor = map[Bit]color.Color{
 
 func getDarkModule(img draw.Image, sp image.Point) Coord {
 	point := image.Pt(sp.X, sp.Y)
-	coord := NewCoord(point, 1)
+	coord := NewCoord(point, 1, false)
 	return coord
 }
 
@@ -116,7 +116,7 @@ func (q *QRCode) getDataBitsCoords(bits []Bit) []Coord {
 		if match == true {
 			dx, dy, x, y, direction = q.findNextAvailablePoint(dx, dy, x, y, direction, pattern)
 		}
-		coords = append(coords, NewCoord(image.Pt(x, y), bit))
+		coords = append(coords, NewCoord(image.Pt(x, y), bit, false))
 		dx, dy, x, direction = changeDirection(dx, dy, x, y, direction)
 		x, y = applyDirection(dx, dy, x, y)
 	}
@@ -168,22 +168,22 @@ func getReservedArea(img draw.Image) []Coord {
 			continue
 		}
 		point1 := image.Pt(8, i)
-		coord1 := NewCoord(point1, debugBit)
+		coord1 := NewCoord(point1, debugBit, false)
 
 		point2 := image.Pt(i, 8)
-		coord2 := NewCoord(point2, debugBit)
+		coord2 := NewCoord(point2, debugBit, false)
 		coords = append(coords, []Coord{coord1, coord2}...)
 	}
 	for i := range 8 {
 		// top-right finder pattern
 		point := image.Pt(13+i, 8)
-		coord := NewCoord(point, debugBit)
+		coord := NewCoord(point, debugBit, false)
 		coords = append(coords, coord)
 	}
 	for i := range 7 {
 		// bottom-left finder pattern
 		point := image.Pt(8, 14+i)
-		coord := NewCoord(point, debugBit)
+		coord := NewCoord(point, debugBit, false)
 		coords = append(coords, coord)
 	}
 	return coords
@@ -195,21 +195,21 @@ func getModuleSeparator(img draw.Image, sp image.Point) []Coord {
 		// outer black square
 		if sp.X == 0 {
 			point := image.Pt(sp.X+7, i+sp.Y)
-			coord := NewCoord(point, whiteBit)
+			coord := NewCoord(point, whiteBit, false)
 			coords = append(coords, coord)
 		} else {
 			point := image.Pt(sp.X, i+sp.Y)
-			coord := NewCoord(point, whiteBit)
+			coord := NewCoord(point, whiteBit, false)
 			coords = append(coords, coord)
 		}
 
 		if sp.Y != 0 {
 			point := image.Pt(sp.X+i, sp.Y)
-			coord := NewCoord(point, whiteBit)
+			coord := NewCoord(point, whiteBit, false)
 			coords = append(coords, coord)
 		} else {
 			point := image.Pt(sp.X+i, 7+sp.Y)
-			coord := NewCoord(point, whiteBit)
+			coord := NewCoord(point, whiteBit, false)
 			coords = append(coords, coord)
 		}
 	}
@@ -234,10 +234,10 @@ func getTimingPatterns(img draw.Image, qrcodeSize int) []Coord {
 			return blackBit
 		}()
 		point1 := image.Pt(row, start+i)
-		coord1 := NewCoord(point1, bit)
+		coord1 := NewCoord(point1, bit, false)
 
 		point2 := image.Pt(start+i, row)
-		coord2 := NewCoord(point2, bit)
+		coord2 := NewCoord(point2, bit, false)
 
 		coords = append(coords, []Coord{coord1, coord2}...)
 	}
@@ -249,16 +249,16 @@ func getFinderPatterns(img draw.Image, sp image.Point) []Coord {
 	for i := range 7 {
 		// outer black square
 		point1 := image.Pt(i+sp.X, sp.Y)
-		coord1 := NewCoord(point1, blackBit)
+		coord1 := NewCoord(point1, blackBit, false)
 
 		point2 := image.Pt(i+sp.X, 6+sp.Y)
-		coord2 := NewCoord(point2, blackBit)
+		coord2 := NewCoord(point2, blackBit, false)
 
 		point3 := image.Pt(sp.X, i+sp.Y)
-		coord3 := NewCoord(point3, blackBit)
+		coord3 := NewCoord(point3, blackBit, false)
 
 		point4 := image.Pt(sp.X+6, i+sp.Y)
-		coord4 := NewCoord(point4, blackBit)
+		coord4 := NewCoord(point4, blackBit, false)
 
 		coords = append(coords, []Coord{coord1, coord2, coord3, coord4}...)
 	}
@@ -266,16 +266,16 @@ func getFinderPatterns(img draw.Image, sp image.Point) []Coord {
 	for i := range 5 {
 		// outer black square
 		point1 := image.Pt(i+sp.X+1, 1+sp.Y)
-		coord1 := NewCoord(point1, whiteBit)
+		coord1 := NewCoord(point1, whiteBit, false)
 
 		point2 := image.Pt(i+sp.X+1, 5+sp.Y)
-		coord2 := NewCoord(point2, whiteBit)
+		coord2 := NewCoord(point2, whiteBit, false)
 
 		point3 := image.Pt(sp.X+1, i+sp.Y+1)
-		coord3 := NewCoord(point3, whiteBit)
+		coord3 := NewCoord(point3, whiteBit, false)
 
 		point4 := image.Pt(sp.X+5, i+sp.Y+1)
-		coord4 := NewCoord(point4, whiteBit)
+		coord4 := NewCoord(point4, whiteBit, false)
 
 		coords = append(coords, []Coord{coord1, coord2, coord3, coord4}...)
 	}
@@ -284,13 +284,13 @@ func getFinderPatterns(img draw.Image, sp image.Point) []Coord {
 		// inner black square
 
 		point1 := image.Pt(i+2+sp.X, 2+sp.Y)
-		coord1 := NewCoord(point1, blackBit)
+		coord1 := NewCoord(point1, blackBit, false)
 
 		point2 := image.Pt(i+2+sp.X, 3+sp.Y)
-		coord2 := NewCoord(point2, blackBit)
+		coord2 := NewCoord(point2, blackBit, false)
 
 		point3 := image.Pt(i+2+sp.X, 4+sp.Y)
-		coord3 := NewCoord(point3, blackBit)
+		coord3 := NewCoord(point3, blackBit, false)
 
 		coords = append(coords, []Coord{coord1, coord2, coord3}...)
 	}
@@ -366,7 +366,6 @@ func (q *QRCode) AddReservedArea() {
 
 func (q *QRCode) AddDataBits(bits []Bit) {
 	coords := q.getDataBitsCoords(bits)
-	q.drawCoords(coords)
 	q.DataCoords = coords
 }
 
@@ -405,6 +404,8 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 
 	qrCode.Mask()
 
+	qrCode.drawCoords(qrCode.DataCoords)
+
 	qrcodeFilename := "qrcode.png"
 
 	file, err := os.Create(qrcodeFilename)
@@ -419,9 +420,46 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	fmt.Println("QRCode image was generated")
 }
 
-func (q *QRCode) Mask() {
-	// Mask 1
+func flipBit(bit Bit) Bit {
+	if bit == 0 {
+		return Bit(1)
+	}
+	return Bit(0)
+}
 
+type maskFunction = func(x int, y int) bool
+
+var masks = map[int]maskFunction{
+	0: func(x int, y int) bool {
+		return (x+y)%2 == 0
+	},
+}
+
+func applyMask(coords []Coord, maskNumber int) []Coord {
+	maskedCoords := []Coord{}
+
+	for _, coord := range coords {
+		shouldMask := masks[maskNumber](coord.point.X, coord.point.Y)
+		bit := func() Bit {
+			if shouldMask {
+				return flipBit(coord.bit)
+			}
+			return coord.bit
+		}()
+		coord := NewCoord(
+			coord.point,
+			bit,
+			shouldMask,
+		)
+		maskedCoords = append(maskedCoords, coord)
+	}
+	return maskedCoords
+}
+
+func (q *QRCode) Mask() {
+	// Mask 0
+	q.DataCoords = applyMask(q.DataCoords, 0)
+	score0 := calculateScore(q)
 }
 
 func (q *QRCode) drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.Color) {
