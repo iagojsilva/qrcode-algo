@@ -22,7 +22,10 @@ func SelectMode(text string) core.Mode {
 
 func main() {
 	// version: 1-Q
-
+	fmt.Printf("1: %v\n", core.DecimalToBinary(1, 2))
+	fmt.Printf("0: %v\n", core.DecimalToBinary(0, 2))
+	fmt.Printf("3: %v\n", core.DecimalToBinary(3, 2))
+	fmt.Printf("2: %v\n", core.DecimalToBinary(2, 2))
 	input := "HELLO WORLD"
 	mode := SelectMode(input)
 	var stringBits strings.Builder

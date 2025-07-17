@@ -459,7 +459,6 @@ func applyMask(coords []Coord, maskNumber int) []Coord {
 func (q *QRCode) Mask() {
 	// Mask 0
 	q.DataCoords = applyMask(q.DataCoords, 0)
-	score0 := calculateScore(q)
 }
 
 func (q *QRCode) drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.Color) {

@@ -7,11 +7,14 @@ import (
 
 type Bit int
 
+func toBit(str rune) Bit {
+	return Bit(int(str - '0'))
+}
+
 func toBits(sb strings.Builder) []Bit {
 	bits := []Bit{}
 	for _, char := range sb.String() {
-		bit := int(char - '0')
-		bits = append(bits, Bit(bit))
+		bits = append(bits, toBit(char))
 	}
 	return bits
 }
