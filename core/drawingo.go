@@ -10,6 +10,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	d "qrcode-algo/debug"
 )
 
 const whiteBit Bit = 0
@@ -85,7 +87,7 @@ func changeDirection(dx, dy, x, y int, direction Direction) (int, int, int, Dire
 		ySign = -1
 	}
 
-	if x == 0 {
+	if x == 0 && (y < 2 || y > 19) {
 		return 0, -1 * ySign, x, direction
 	}
 
@@ -116,14 +118,42 @@ func (q *QRCode) getDataBitsCoords(bits []Bit) []Coord {
 	direction := up
 	dx, dy := 0, 0
 	coords := []Coord{}
-	for _, bit := range bits {
+	for i, bit := range bits {
+		if i == 200 {
+			x = 1
+			y = 9
+			dy = 1
+			dx = 1
+			direction = down
+			// break
+		}
+		if i == 208 {
+			break
+		}
 		pattern, match := q.PatternOverlap(x, y)
 		if match == true {
+			fmt.Printf("conflict: i: %d, direction: %s, x: %d, y: %d, dx: %d, dy: %d\n", i, direction, x, y, dx, dy)
+			if pattern.Type == Timing {
+				fmt.Printf("overlaped %d\n", i)
+				fmt.Printf("%+v\n", pattern)
+				for _, coord := range pattern.Coords {
+					if coord.point.Y == 8 && coord.point.X == 6 {
+						fmt.Println("the case\n\n\n\n\n")
+						x = x - 1
+						y = y - 1
+					}
+				}
+
+			}
 			dx, dy, x, y, direction = q.findNextAvailablePoint(dx, dy, x, y, direction, pattern)
+
+			fmt.Printf("conflict: i: %d, direction: %s, x: %d, y: %d, dx: %d, dy: %d\n", i, direction, x, y, dx, dy)
 		}
+		fmt.Printf("i: %d, direction: %s, x: %d, y: %d, dx: %d, dy: %d\n", i, direction, x, y, dx, dy)
 		coords = append(coords, NewCoord(image.Pt(x, y), bit, false))
 		dx, dy, x, direction = changeDirection(dx, dy, x, y, direction)
 		x, y = applyDirection(dx, dy, x, y)
+		fmt.Printf("after: i: %d, direction: %s, x: %d, y: %d, dx: %d, dy: %d\n", i, direction, x, y, dx, dy)
 	}
 	return coords
 }
@@ -247,7 +277,7 @@ func getModuleSeparator(img draw.Image, sp image.Point) []Coord {
 	return coords
 }
 
-func getTimingPatterns(img draw.Image, qrcodeSize int) []Coord {
+func getTimingPatternVertical(img draw.Image, qrcodeSize int) []Coord {
 	// 7 size of finder pattern
 	// 1 from the separator module
 	start := 6 + 1
@@ -267,10 +297,33 @@ func getTimingPatterns(img draw.Image, qrcodeSize int) []Coord {
 		point1 := image.Pt(row, start+i)
 		coord1 := NewCoord(point1, bit, false)
 
-		point2 := image.Pt(start+i, row)
-		coord2 := NewCoord(point2, bit, false)
+		coords = append(coords, []Coord{coord1}...)
+	}
+	return coords
+}
 
-		coords = append(coords, []Coord{coord1, coord2}...)
+func getTimingPatternHorizontal(img draw.Image, qrcodeSize int) []Coord {
+	// 7 size of finder pattern
+	// 1 from the separator module
+	start := 6 + 1
+	qtd := qrcodeSize - ((6 + 1) * 2)
+	row := 6
+
+	coords := []Coord{}
+
+	for i := range qtd {
+		i++
+		bit := func() Bit {
+			if i%2 == 0 {
+				return whiteBit
+			}
+			return blackBit
+		}()
+
+		point1 := image.Pt(start+i, row)
+		coord1 := NewCoord(point1, bit, false)
+
+		coords = append(coords, []Coord{coord1}...)
 	}
 	return coords
 }
@@ -380,9 +433,12 @@ func (q *QRCode) AddModuleSeparator(x, y int) {
 }
 
 func (q *QRCode) AddTimingPattern() {
-	coords := getTimingPatterns(q.img, q.OriginalSize)
-	q.drawCoords(coords)
-	q.Patterns = append(q.Patterns, NewPattern(Timing, coords))
+	coordsVertical := getTimingPatternVertical(q.img, q.OriginalSize)
+	coordsHorizontal := getTimingPatternHorizontal(q.img, q.OriginalSize)
+	q.drawCoords(coordsVertical)
+	q.drawCoords(coordsHorizontal)
+	q.Patterns = append(q.Patterns, NewPattern(Timing, coordsVertical))
+	q.Patterns = append(q.Patterns, NewPattern(Timing, coordsHorizontal))
 }
 
 func (q *QRCode) AddDarkModule(x, y int) {
@@ -415,6 +471,7 @@ func (q *QRCode) GetPattern(patternType PatternType) *Pattern {
 func DrawQRCode(version int, stringBits strings.Builder) {
 	// ((V-1)*4)+21), where V is the QR code version.
 	originalSize := ((version - 1) * 4) + 21
+	d.Logf("originalSize: %d\n", originalSize)
 	qrCode := NewQRCode(originalSize)
 
 	// (0,0)
@@ -447,7 +504,7 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 
 	maskN := qrCode.Mask()
 
-	fivebits := DecimalToBinary(ErrorCorrection[ErrorCorrectionLevelM], 2)
+	fivebits := DecimalToBinary(ErrorCorrection[ErrorCorrectionLevelQ], 2)
 	fivebits = append(fivebits, DecimalToBinary(maskN, 3)...)
 
 	ten0 := []Bit{
@@ -467,10 +524,6 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	}
 	generatorPoly := Pad0Right(generatorPolyOri, len(bits))
 
-	fmt.Printf("bits: %v\n", bits)
-	fmt.Printf("generatorPoly: %v\n", generatorPoly)
-	fmt.Printf("generatorPoly: %d, bits: %d\n", len(generatorPoly), len(bits))
-	fmt.Println("Xoring")
 	result := XorBit(bits, generatorPoly)
 
 	// We must divide the polynomials until the resulting format string is 10
@@ -479,7 +532,6 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	// of the generator polynomial).
 	// Our current string, 11000000000000, is 14 bits long.
 	for len(result) >= 11 {
-		fmt.Printf("result: %d\n", len(result))
 		generatorPoly = Pad0Right(generatorPolyOri, len(result))
 		result = Clear0Left(XorBit(result, generatorPoly))
 	}
@@ -488,28 +540,13 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 		result = Pad0Left(result, 10)
 	}
 
-	fmt.Printf("xored: %v\n", result)
 	formatString := append(fivebits, result...)
-	fmt.Printf("formatString: %v\n", formatString)
 
 	binaryString := []Bit{
 		Bit(1), Bit(0), Bit(1), Bit(0), Bit(1), Bit(0), Bit(0), Bit(0), Bit(0), Bit(0), Bit(1), Bit(0), Bit(0), Bit(1), Bit(0),
 	}
 	finalBits := XorBit(formatString, binaryString)
-
-	fmt.Printf("len: %d, finalString: %v\n", len(finalBits), finalBits)
-
-	// reservedArea := qrCode.GetPattern(ReservedArea)
-	// fmt.Println(reservedArea)
-
-	// reservedArea = nil
-	// fmt.Println(reservedArea)
-	// for _, coord := range reservedArea.Coords {
-	// 	if y := coord.point.Y; y < 7 {
-	// 		coord.bit = finalBits[y]
-	// 	}
-	// }
-	// fmt.Println(reservedArea)
+	fmt.Println(finalBits)
 
 	// // TODO: QRCode version 7 are larger
 	qrCode.AddReservedArea(finalBits)
@@ -544,7 +581,7 @@ var masks = map[int]maskFunction{
 		return (x+y)%2 == 0
 	},
 	4: func(x, y int) bool {
-		div := math.Floor(float64(x/2)) + math.Floor(float64(y/3))
+		div := math.Floor(float64(y/2)) + math.Floor(float64(x/3))
 		return int(div)%2 == 0
 	},
 }
@@ -573,7 +610,7 @@ func applyMask(coords []Coord, maskNumber int) []Coord {
 func (q *QRCode) Mask() int {
 	// Mask 0
 	maskN := 0
-	q.DataCoords = applyMask(q.DataCoords, maskN)
+	// q.DataCoords = applyMask(q.DataCoords, maskN)
 
 	maskN = 4
 	q.DataCoords = applyMask(q.DataCoords, maskN)
@@ -593,14 +630,11 @@ func (q *QRCode) drawModule(img draw.Image, moduleSize int, pos image.Point, fgc
 	p1 := (y * moduleSize) - moduleSize
 	p2 := x * moduleSize
 	p3 := y * moduleSize
-	// fmt.Printf("p1(x: %d, y: %d), p2(x: %d, y: %d)\n", p0,p1,p2,p3)
-	// fmt.Printf("x: %d, y: %d\n", x, y)
+	// d.Logf("p1(x: %d, y: %d), p2(x: %d, y: %d)\n", p0,p1,p2,p3)
+	// d.Logf("x: %d, y: %d\n", x, y)
 
 	rect := image.Rect(p0, p1, p2, p3)
 	draw.Draw(img, rect, &image.Uniform{fgcolor}, image.ZP, draw.Src)
-
-	// rect = image.Rect(p0+2, p1+2, p2-2, p3-2)
-	// draw.Draw(img, rect, &image.Uniform{red}, image.ZP, draw.Src)
 }
 
 func (q *QRCode) inbounds(x, y int) bool {

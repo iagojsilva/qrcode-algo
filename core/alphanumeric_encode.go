@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	d "qrcode-algo/debug"
 	"strings"
 )
 
@@ -34,6 +35,7 @@ func EncodeAlphaNumeric(text string) string {
 			calc := (rep1 * 45) + rep2
 			bits := fmt.Sprintf("%011b", calc)
 			stringBits.WriteString(bits)
+			d.Logf("chars: %s,%s, bits: %s\n", char1, char2, bits)
 			// stringBits.WriteString(" | ")
 			// fmt.Printf("c1: %s, rep1: %d, c2: %s, rep2: %d, calc: %d, bin: %s\n", char1, rep1, char1, rep2, calc, bits)
 			continue
@@ -43,11 +45,14 @@ func EncodeAlphaNumeric(text string) string {
 		rep1 := AlphanumericTable[char1]
 		bits := fmt.Sprintf("%06b", rep1)
 		stringBits.WriteString(bits)
+		d.Logf("char : %s, bits: %s\n", char1, bits)
 		// stringBits.WriteString(" | ")
 		// fmt.Printf("c1: %s, rep1: %d, bin: %s\n", char1, rep1, bits)
 	}
 	if err := scanner.Err(); err != nil {
 		panic(err)
 	}
+	d.Logf("final: %s", stringBits.String())
+	d.Logf("length: %d", len(stringBits.String()))
 	return stringBits.String()
 }

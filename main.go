@@ -5,7 +5,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/iagojsilva/qrcode-algo/core"
+	"qrcode-algo/core"
+	d "qrcode-algo/debug"
 )
 
 func SelectMode(text string) core.Mode {
@@ -21,8 +22,8 @@ func SelectMode(text string) core.Mode {
 }
 
 func main() {
-	// version: 1-Q
-	input := "HELLO WORLD"
+	// version: 1-M
+	input := "TE AMO"
 	mode := SelectMode(input)
 	var stringBits strings.Builder
 	// Write mode indicator bits to string
@@ -34,20 +35,15 @@ func main() {
 	stringBits.WriteString(lengthBin)
 
 	// TODO: Define capacity based in the provided text
-	// capacity := core.QRCodeCapacities[1]["L"].Numeric
+	// capacity := core.QRCodeCapacities[1]["Q"].AlphaNumeric
 
 	switch mode {
 	case core.Numeric:
-		fmt.Println("Numeric Mode")
-		fmt.Println(stringBits.String())
 	case core.AlphaNumeric:
-		fmt.Println("AlphaNumeric Mode")
 		bits := core.EncodeAlphaNumeric(input)
 		// stringBits.WriteString(" | ")
 		stringBits.WriteString(bits)
 	case core.Byte:
-		fmt.Println("Byte Mode")
-		fmt.Println(stringBits.String())
 	default:
 		errorMsg := fmt.Sprintf("mode %s not implemented", mode)
 		panic(errorMsg)
@@ -58,8 +54,8 @@ func main() {
 	var terminatorsToAdd uint
 
 	// Add a Terminator of 0s if Necessary
-	// 16 * 8 means max capacity for version 1-M: 16 bytes * 8 bits https://www.thonky.com/qr-code-tutorial/error-correction-table
-	capacity := 16 * 8
+	// 13 * 8 means max capacity for version 1-Q: 13 bytes * 8 bits https://www.thonky.com/qr-code-tutorial/error-correction-table
+	capacity := 13 * 8
 	if remaining := capacity - bitStringLen; remaining < 4 {
 		terminatorsToAdd = uint(remaining)
 	} else {
@@ -79,7 +75,7 @@ func main() {
 		n := math.Ceil(division)
 		multiple := n * 8
 		remaining := int(multiple) - int(bitStringLen)
-		// fmt.Printf("division: %f, n: %f, multiple: %f, remaining: %d\n", division, n, multiple, remaining)
+		// d.Logf("division: %f, n: %f, multiple: %f, remaining: %d\n", division, n, multiple, remaining)
 		for range remaining {
 			stringBits.WriteString("0")
 		}
@@ -92,7 +88,7 @@ func main() {
 		// pad means how many 8 bits (one byte) we should add to the string
 		pad := remaining / 8
 
-		// fmt.Printf("remaning: %d, pad: %d\n", remaining, pad)
+		// d.Logf("remaning: %d, pad: %d\n", remaining, pad)
 
 		for i := range pad {
 			if i%2 == 0 {
@@ -103,26 +99,32 @@ func main() {
 		}
 	}
 	decimals := core.BinaryToDecimal(stringBits.String())
+	fmt.Print("datacodewords hex ")
+	for _, de := range decimals {
+		fmt.Printf("%x:", de)
+	}
+	fmt.Println()
 
-	fmt.Printf("decimals: %d\n", decimals)
 	qtdTerms := len(decimals)
 	dataPolyN := core.PolyN{}
+	// 1-Q
+	codewords := 13
 
 	for i, c := range decimals {
 		// To make sure that the exponent of the lead term doesn't become too small during the division,
 		// multiply the message polynomial by x^n where n is the number of error correction codewords that are needed.
-		// In this case n is 10, for 10 error correction codewords, so multiply the message polynomial by x^10
-		e := (qtdTerms - (i + 1)) + 10
+		// In this case n is 13, for 13 error correction codewords, so multiply the message polynomial by x^13
+		e := (qtdTerms - (i + 1)) + codewords
 		a := core.LogTable[c]
 		c = core.AlphaMap[a]
 		term := core.Term{A: a, C: int(c), E: e}
 		dataPolyN = append(dataPolyN, &term)
 	}
 
-	generatedPolyN := core.PolyGenerator(10)
-	// The lead term of the generator polynomial should also have the same exponent, so multiply by x15 to get
+	generatedPolyN := core.PolyGenerator(codewords)
+	// The lead term of the generator polynomial should also have the same exponent, so multiply by x18 to get
 	for _, term := range generatedPolyN {
-		term.E = term.E + 15
+		term.E = term.E + 12
 	}
 	currentPolyN := dataPolyN
 	polyNToMultiply := dataPolyN[0]
@@ -149,14 +151,17 @@ func main() {
 	}
 
 	errorCorrectionCodes := []int{}
+	fmt.Print("eccodewords hex:  ")
 	for _, term := range currentPolyN {
 		errorCorrectionCodes = append(errorCorrectionCodes, term.C)
+		fmt.Printf("%x:", term.C)
 		bits := fmt.Sprintf("%08b", term.C)
 		stringBits.WriteString(bits)
 	}
-	fmt.Printf("Error Corrections codes: \n%v\n", errorCorrectionCodes)
+	fmt.Println()
+	d.Logf("EC Codes: %v\n", errorCorrectionCodes)
 
-	// fmt.Println(stringBits.String())
-	// fmt.Println(len(stringBits.String()))
+	d.Logf("bits final: %s\n", stringBits.String())
+	d.Logf("bits final (len): %d\n", len(stringBits.String()))
 	core.DrawQRCode(1, stringBits)
 }

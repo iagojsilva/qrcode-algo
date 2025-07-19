@@ -1,0 +1,5 @@
+[build]
+full_bin = "DEBUG=true ./tmp/main"
+
+[log]
+silent = true
