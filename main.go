@@ -22,10 +22,6 @@ func SelectMode(text string) core.Mode {
 
 func main() {
 	// version: 1-Q
-	fmt.Printf("1: %v\n", core.DecimalToBinary(1, 2))
-	fmt.Printf("0: %v\n", core.DecimalToBinary(0, 2))
-	fmt.Printf("3: %v\n", core.DecimalToBinary(3, 2))
-	fmt.Printf("2: %v\n", core.DecimalToBinary(2, 2))
 	input := "HELLO WORLD"
 	mode := SelectMode(input)
 	var stringBits strings.Builder
@@ -108,6 +104,7 @@ func main() {
 	}
 	decimals := core.BinaryToDecimal(stringBits.String())
 
+	fmt.Printf("decimals: %d\n", decimals)
 	qtdTerms := len(decimals)
 	dataPolyN := core.PolyN{}
 
@@ -157,7 +154,7 @@ func main() {
 		bits := fmt.Sprintf("%08b", term.C)
 		stringBits.WriteString(bits)
 	}
-	// fmt.Printf("Error Corrections codes: \n%v\n", errorCorrectionCodes)
+	fmt.Printf("Error Corrections codes: \n%v\n", errorCorrectionCodes)
 
 	// fmt.Println(stringBits.String())
 	// fmt.Println(len(stringBits.String()))

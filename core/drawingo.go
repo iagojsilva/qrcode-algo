@@ -6,26 +6,31 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
-	"strings"
-
+	"math"
 	"os"
+	"slices"
+	"strings"
 )
 
 const whiteBit Bit = 0
 const blackBit Bit = 1
 const debugBit Bit = 2
+const redBit Bit = 3
+const greenBit Bit = 4
 
 var blackColor = color.RGBA{0, 0, 0, 255}
 var grayColor = color.RGBA{216, 216, 216, 255}
 var redColor = color.RGBA{255, 0, 0, 255}
 var whiteColor = color.RGBA{255, 255, 255, 255}
 var debugColor = color.RGBA{0, 0, 255, 255}
-var purpleColor = color.RGBA{138, 43, 226, 255}
+var greenColor = color.RGBA{0, 255, 0, 255}
 
 var bitToColor = map[Bit]color.Color{
 	whiteBit: whiteColor,
 	blackBit: blackColor,
 	debugBit: debugColor,
+	redBit:   redColor,
+	greenBit: greenColor,
 }
 
 func getDarkModule(img draw.Image, sp image.Point) Coord {
@@ -160,33 +165,59 @@ func isWithin(target image.Point, coords []Coord) bool {
 	return false
 }
 
-func getReservedArea(img draw.Image) []Coord {
+func getReservedArea(bits []Bit) []Coord {
 	coords := []Coord{}
-	for i := range 9 {
+	for i := range 6 {
 		// top-left finder pattern
-		if i == 6 {
-			continue
-		}
+		bitIndex1 := 14 - i
+		bit1 := getBit(bitIndex1, bits)
 		point1 := image.Pt(8, i)
-		coord1 := NewCoord(point1, debugBit, false)
+		coord1 := NewCoord(point1, bit1, false)
 
+		bitIndex2 := i
+		bit2 := getBit(bitIndex2, bits)
 		point2 := image.Pt(i, 8)
-		coord2 := NewCoord(point2, debugBit, false)
+		coord2 := NewCoord(point2, bit2, false)
 		coords = append(coords, []Coord{coord1, coord2}...)
 	}
+
+	// right after timing patter
+	point1 := image.Pt(7, 8)
+	coord1 := NewCoord(point1, getBit(6, bits), false)
+	coords = append(coords, coord1)
+
+	point2 := image.Pt(8, 8)
+	coord2 := NewCoord(point2, getBit(7, bits), false)
+	coords = append(coords, coord2)
+
+	point3 := image.Pt(8, 7)
+	coord3 := NewCoord(point3, getBit(8, bits), false)
+	coords = append(coords, coord3)
+
 	for i := range 8 {
 		// top-right finder pattern
+		bitIndex := 7 + i
+		bit := getBit(bitIndex, bits)
 		point := image.Pt(13+i, 8)
-		coord := NewCoord(point, debugBit, false)
+		coord := NewCoord(point, bit, false)
 		coords = append(coords, coord)
 	}
 	for i := range 7 {
 		// bottom-left finder pattern
+		bitIndex := 6 - i
+		bit := getBit(bitIndex, bits)
 		point := image.Pt(8, 14+i)
-		coord := NewCoord(point, debugBit, false)
+		coord := NewCoord(point, bit, false)
 		coords = append(coords, coord)
 	}
 	return coords
+}
+
+func getBit(bitIndex int, bits []Bit) Bit {
+	if slices.Equal(bits, []Bit{}) {
+		return debugBit
+	}
+	return bits[bitIndex]
 }
 
 func getModuleSeparator(img draw.Image, sp image.Point) []Coord {
@@ -329,6 +360,9 @@ func NewQRCode(originalSize int) *QRCode {
 func (q *QRCode) drawCoords(coords []Coord) {
 	for _, coord := range coords {
 		color := bitToColor[coord.bit]
+		if color == nil {
+			panic("no color found for bit")
+		}
 		q.drawModule(q.img, 5, coord.point, color)
 	}
 }
@@ -358,8 +392,8 @@ func (q *QRCode) AddDarkModule(x, y int) {
 	q.Patterns = append(q.Patterns, NewPattern(DarkModule, coords))
 }
 
-func (q *QRCode) AddReservedArea() {
-	coords := getReservedArea(q.img)
+func (q *QRCode) AddReservedArea(bits []Bit) {
+	coords := getReservedArea(bits)
 	q.drawCoords(coords)
 	q.Patterns = append(q.Patterns, NewPattern(ReservedArea, coords))
 }
@@ -367,6 +401,15 @@ func (q *QRCode) AddReservedArea() {
 func (q *QRCode) AddDataBits(bits []Bit) {
 	coords := q.getDataBitsCoords(bits)
 	q.DataCoords = coords
+}
+
+func (q *QRCode) GetPattern(patternType PatternType) *Pattern {
+	for _, pattern := range q.Patterns {
+		if pattern.Type == patternType {
+			return &pattern
+		}
+	}
+	return nil
 }
 
 func DrawQRCode(version int, stringBits strings.Builder) {
@@ -396,13 +439,80 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	qrCode.AddDarkModule(8, 13)
 
 	// // TODO: QRCode version 7 are larger
-	qrCode.AddReservedArea()
+	qrCode.AddReservedArea([]Bit{})
 
 	// // Place data bits
 	// // TODO: patterns is not being take into account
 	qrCode.AddDataBits(toBits(stringBits))
 
-	qrCode.Mask()
+	maskN := qrCode.Mask()
+
+	fivebits := DecimalToBinary(ErrorCorrection[ErrorCorrectionLevelM], 2)
+	fivebits = append(fivebits, DecimalToBinary(maskN, 3)...)
+
+	ten0 := []Bit{
+		Bit(0), Bit(0), Bit(0), Bit(0), Bit(0), Bit(0), Bit(0), Bit(0), Bit(0), Bit(0),
+	}
+
+	bits := []Bit{}
+
+	for _, bit := range fivebits {
+		bits = append(bits, bit)
+	}
+	bits = append(bits, ten0...)
+	bits = Clear0Left(bits)
+
+	generatorPolyOri := []Bit{
+		Bit(1), Bit(0), Bit(1), Bit(0), Bit(0), Bit(1), Bit(1), Bit(0), Bit(1), Bit(1), Bit(1),
+	}
+	generatorPoly := Pad0Right(generatorPolyOri, len(bits))
+
+	fmt.Printf("bits: %v\n", bits)
+	fmt.Printf("generatorPoly: %v\n", generatorPoly)
+	fmt.Printf("generatorPoly: %d, bits: %d\n", len(generatorPoly), len(bits))
+	fmt.Println("Xoring")
+	result := XorBit(bits, generatorPoly)
+
+	// We must divide the polynomials until the resulting format string is 10
+	// or fewer bits long. Therefore, before each division step, check to make sure
+	// that the current format string is 11 bits or longer (11 bits is the length
+	// of the generator polynomial).
+	// Our current string, 11000000000000, is 14 bits long.
+	for len(result) >= 11 {
+		fmt.Printf("result: %d\n", len(result))
+		generatorPoly = Pad0Right(generatorPolyOri, len(result))
+		result = Clear0Left(XorBit(result, generatorPoly))
+	}
+
+	if len(result) < 10 {
+		result = Pad0Left(result, 10)
+	}
+
+	fmt.Printf("xored: %v\n", result)
+	formatString := append(fivebits, result...)
+	fmt.Printf("formatString: %v\n", formatString)
+
+	binaryString := []Bit{
+		Bit(1), Bit(0), Bit(1), Bit(0), Bit(1), Bit(0), Bit(0), Bit(0), Bit(0), Bit(0), Bit(1), Bit(0), Bit(0), Bit(1), Bit(0),
+	}
+	finalBits := XorBit(formatString, binaryString)
+
+	fmt.Printf("len: %d, finalString: %v\n", len(finalBits), finalBits)
+
+	// reservedArea := qrCode.GetPattern(ReservedArea)
+	// fmt.Println(reservedArea)
+
+	// reservedArea = nil
+	// fmt.Println(reservedArea)
+	// for _, coord := range reservedArea.Coords {
+	// 	if y := coord.point.Y; y < 7 {
+	// 		coord.bit = finalBits[y]
+	// 	}
+	// }
+	// fmt.Println(reservedArea)
+
+	// // TODO: QRCode version 7 are larger
+	qrCode.AddReservedArea(finalBits)
 
 	qrCode.drawCoords(qrCode.DataCoords)
 
@@ -430,8 +540,12 @@ func flipBit(bit Bit) Bit {
 type maskFunction = func(x int, y int) bool
 
 var masks = map[int]maskFunction{
-	0: func(x int, y int) bool {
+	0: func(x, y int) bool {
 		return (x+y)%2 == 0
+	},
+	4: func(x, y int) bool {
+		div := math.Floor(float64(x/2)) + math.Floor(float64(y/3))
+		return int(div)%2 == 0
 	},
 }
 
@@ -456,9 +570,14 @@ func applyMask(coords []Coord, maskNumber int) []Coord {
 	return maskedCoords
 }
 
-func (q *QRCode) Mask() {
+func (q *QRCode) Mask() int {
 	// Mask 0
-	q.DataCoords = applyMask(q.DataCoords, 0)
+	maskN := 0
+	q.DataCoords = applyMask(q.DataCoords, maskN)
+
+	maskN = 4
+	q.DataCoords = applyMask(q.DataCoords, maskN)
+	return maskN
 }
 
 func (q *QRCode) drawModule(img draw.Image, moduleSize int, pos image.Point, fgcolor color.Color) {

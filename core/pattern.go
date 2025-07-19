@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"image"
 	"strings"
 )
@@ -17,6 +18,65 @@ func toBits(sb strings.Builder) []Bit {
 		bits = append(bits, toBit(char))
 	}
 	return bits
+}
+
+func Clear0Left(bits []Bit) []Bit {
+	newBits := []Bit{}
+	foundBit := false
+	for _, bit := range bits {
+		if bit == Bit(0) && !foundBit {
+			continue
+		}
+		foundBit = true
+		newBits = append(newBits, bit)
+	}
+	return newBits
+}
+
+func Pad0Right(bits []Bit, size int) []Bit {
+	newBits := []Bit{}
+	if l := len(bits); l < size {
+		for index := range l {
+			newBits = append(newBits, bits[index])
+		}
+		left := size - l
+		for range left {
+			newBits = append(newBits, Bit(0))
+		}
+		return newBits
+	}
+	return bits
+}
+
+func Pad0Left(bits []Bit, size int) []Bit {
+	newBits := []Bit{}
+	if l := len(bits); l < size {
+		left := size - l
+		for range left {
+			newBits = append(newBits, Bit(0))
+		}
+		for index := range l {
+			newBits = append(newBits, bits[index])
+		}
+		return newBits
+	}
+	return bits
+}
+
+func XorBit(bitsA, bitsB []Bit) []Bit {
+	la := len(bitsA)
+	lb := len(bitsB)
+	if la != lb {
+		err := fmt.Sprintf("cannot xor different lengths: bitsA: %d, bitsB: %d", la, lb)
+		panic(err)
+	}
+
+	result := []Bit{}
+	for index := range bitsA {
+		bit := bitsA[index] ^ bitsB[index]
+		result = append(result, Bit(bit))
+	}
+	return result
 }
 
 type Coord struct {
