@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"qrcode-algo/core"
-	d "qrcode-algo/debug"
 )
 
 func SelectMode(text string) core.Mode {
@@ -99,11 +98,6 @@ func main() {
 		}
 	}
 	decimals := core.BinaryToDecimal(stringBits.String())
-	fmt.Print("datacodewords hex ")
-	for _, de := range decimals {
-		fmt.Printf("%x:", de)
-	}
-	fmt.Println()
 
 	qtdTerms := len(decimals)
 	dataPolyN := core.PolyN{}
@@ -151,17 +145,17 @@ func main() {
 	}
 
 	errorCorrectionCodes := []int{}
-	fmt.Print("eccodewords hex:  ")
+	// fmt.Print("eccodewords hex:  ")
 	for _, term := range currentPolyN {
 		errorCorrectionCodes = append(errorCorrectionCodes, term.C)
-		fmt.Printf("%x:", term.C)
+		// fmt.Printf("%x:", term.C)
 		bits := fmt.Sprintf("%08b", term.C)
 		stringBits.WriteString(bits)
 	}
-	fmt.Println()
-	d.Logf("EC Codes: %v\n", errorCorrectionCodes)
+	// fmt.Println()
+	// d.Logf("EC Codes: %v\n", errorCorrectionCodes)
 
-	d.Logf("bits final: %s\n", stringBits.String())
-	d.Logf("bits final (len): %d\n", len(stringBits.String()))
+	// d.Logf("bits final: %s\n", stringBits.String())
+	// d.Logf("bits final (len): %d\n", len(stringBits.String()))
 	core.DrawQRCode(1, stringBits)
 }

@@ -79,6 +79,22 @@ func XorBit(bitsA, bitsB []Bit) []Bit {
 	return result
 }
 
+type CoordV2 struct {
+	point   image.Point
+	bit     Bit
+	masked  bool
+	pattern PatternType
+}
+
+func NewCoordV2(point image.Point, bit Bit, masked bool, pattern PatternType) CoordV2 {
+	return CoordV2{
+		point,
+		bit,
+		masked,
+		pattern,
+	}
+}
+
 type Coord struct {
 	point  image.Point
 	bit    Bit
@@ -96,7 +112,8 @@ func NewCoord(point image.Point, bit Bit, masked bool) Coord {
 type PatternType int
 
 const (
-	Finder PatternType = iota + 1
+	NotAPattern PatternType = iota
+	Finder
 	ModuleSeparator
 	Timing
 	DarkModule
