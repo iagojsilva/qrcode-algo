@@ -3,3 +3,7 @@ full_bin = "DEBUG=true ./tmp/main"
 
 [log]
 silent = true
+
+[screen]
+clear_on_rebuild = true
+keep_scroll = true
