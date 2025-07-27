@@ -21,8 +21,8 @@ func SelectMode(text string) core.Mode {
 }
 
 func main() {
-	// version: 1-M
-	input := "TE AMO"
+	// version: 1-Q
+	input := "HELLO WORLD"
 	mode := SelectMode(input)
 	var stringBits strings.Builder
 	// Write mode indicator bits to string
@@ -145,17 +145,37 @@ func main() {
 	}
 
 	errorCorrectionCodes := []int{}
-	// fmt.Print("eccodewords hex:  ")
 	for _, term := range currentPolyN {
 		errorCorrectionCodes = append(errorCorrectionCodes, term.C)
-		// fmt.Printf("%x:", term.C)
 		bits := fmt.Sprintf("%08b", term.C)
 		stringBits.WriteString(bits)
 	}
-	// fmt.Println()
-	// d.Logf("EC Codes: %v\n", errorCorrectionCodes)
+	printECC(errorCorrectionCodes, decimals)
 
 	// d.Logf("bits final: %s\n", stringBits.String())
 	// d.Logf("bits final (len): %d\n", len(stringBits.String()))
 	core.DrawQRCode(1, stringBits)
+}
+
+func printECC(ECC []int, DCW []int64) {
+	fmt.Println("Data Codes")
+	for i, n := range DCW {
+		fmt.Printf("%x", n)
+		if i != len(DCW)-1 {
+			fmt.Print(":")
+		} else {
+			fmt.Println()
+		}
+	}
+
+	fmt.Println("EC Codes")
+	for i, coe := range ECC {
+		fmt.Printf("%x", coe)
+		if i != len(ECC)-1 {
+			fmt.Print(":")
+		} else {
+			fmt.Println()
+		}
+	}
+
 }

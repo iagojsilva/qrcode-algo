@@ -460,8 +460,6 @@ func DrawQRCode(version int, stringBits strings.Builder) {
 	// // TODO: QRCode version 7 are larger
 	qrCode.AddReservedArea(finalBits)
 
-	qrCode.drawCoords(qrCode.DataCoords)
-
 	qrCode.drawCoordsV2()
 
 	qrcodeFilename := "qrcode.png"
