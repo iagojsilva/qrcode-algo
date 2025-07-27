@@ -296,15 +296,20 @@ func NewQRCode(originalSize int) *QRCode {
 		direction := up
 
 		for x > 0 {
+			// due to vertical timing pattern
+			// we draw it last to not disturb
+			// the drawing of the data bits
 			if x == 6 {
-				coords = append(coords, line(x, direction)...)
 				x = x - 1
+				continue
 			} else {
 				coords = append(coords, doubleLine(x, x-1, direction)...)
 				x = x - 2
 			}
 			direction = toggleDirection(direction)
 		}
+
+		coords = append(coords, line(6, direction)...)
 		return coords
 	}()
 
