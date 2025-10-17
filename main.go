@@ -8,6 +8,8 @@ import (
 	"qrcode-algo/core"
 )
 
+const TRACE = true
+
 func SelectMode(text string) core.Mode {
 	isNumeric := core.NumericMode(text)
 	if isNumeric {
@@ -22,7 +24,12 @@ func SelectMode(text string) core.Mode {
 
 func main() {
 	// version: 1-Q
-	input := "HELLO WORLD"
+	input := "ASDFG ASDGH"
+	// input = "HELLO WORLD"
+
+	if TRACE {
+		fmt.Printf("text: %s\n", input)
+	}
 	mode := SelectMode(input)
 	var stringBits strings.Builder
 	// Write mode indicator bits to string
@@ -116,13 +123,21 @@ func main() {
 	}
 
 	generatedPolyN := core.PolyGenerator(codewords)
+
 	// The lead term of the generator polynomial should also have the same exponent, so multiply by x18 to get
 	for _, term := range generatedPolyN {
 		term.E = term.E + 12
 	}
+
+	if TRACE {
+		fmt.Printf("decimals: %v\n", decimals)
+		fmt.Printf("dataPolyN: \n%v\n", dataPolyN)
+		fmt.Printf("generatedPolyN: %v\n", generatedPolyN)
+	}
 	currentPolyN := dataPolyN
 	polyNToMultiply := dataPolyN[0]
 	i := 0
+	target := 0
 	for {
 		if i == qtdTerms {
 			break
@@ -130,9 +145,21 @@ func main() {
 
 		// Multiply the lead term of the message by the generatedPolyN
 		multResult := core.Multiply(polyNToMultiply, generatedPolyN)
+		if i == target {
+			if TRACE {
+				fmt.Printf("multResult: \n%v\n", multResult)
+				fmt.Printf("currentPolyN: \n%v\n", currentPolyN)
+				// fmt.Printf("generatedPolyN: %v\n", generatedPolyN)
+			}
+		}
 
 		// Xor the result with the message Polynomial
 		currentPolyN = core.Xor(multResult, currentPolyN)
+		if i == target {
+			if TRACE {
+				fmt.Printf("currentPolyN: \n%v\n", multResult)
+			}
+		}
 
 		// The next multiplier will be the lead term of the XOR's result
 		polyNToMultiply = currentPolyN[0]
@@ -142,6 +169,10 @@ func main() {
 			term.E = term.E - 1
 		}
 		i++
+	}
+
+	if TRACE {
+		fmt.Printf("currentPolyN: \n%v\n", currentPolyN)
 	}
 
 	errorCorrectionCodes := []int{}

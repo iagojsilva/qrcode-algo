@@ -21,9 +21,9 @@ type Term struct {
 
 func (t Term) String() string {
 	if t.D {
-		return ""
+		// return ""
 	}
-	return fmt.Sprintf("a: %d, c: %d, e:%d\n", t.A, t.C, t.E)
+	return fmt.Sprintf("a: %d, c: %d, e:%d, d: %v\n", t.A, t.C, t.E, t.D)
 }
 
 func Xor(fPolyN PolyN, sPolyN PolyN) PolyN {
@@ -33,15 +33,22 @@ func Xor(fPolyN PolyN, sPolyN PolyN) PolyN {
 		}
 		return sPolyN, fPolyN
 	}()
-	for _, fterm := range larger {
+	target := 0
+	for i, fterm := range larger {
 		for _, sterm := range smaller {
 			if fterm.E == sterm.E {
+				if i == target {
+					fmt.Printf("Xoring: \n%swith \n%s\n", fterm, sterm)
+				}
 				termAlphaInt := AlphaMap[fterm.A]
 				nextTermAlphaInt := AlphaMap[sterm.A]
 				coeficient := termAlphaInt ^ nextTermAlphaInt
 				updatedAlpha := LogTable[coeficient]
 				fterm.A = updatedAlpha
 				fterm.C = int(coeficient)
+				if i == target {
+					fmt.Printf("Xoring Result: %s\n", fterm)
+				}
 				continue
 			}
 		}
